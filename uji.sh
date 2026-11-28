@@ -43,16 +43,12 @@ for S in window_animation_scale transition_animation_scale animator_duration_sca
 lepas; kirim --ei gaya 0; saklar lyrics true; atur notifyMode 0
 
 kirim --ei henti 0
-tanda cas
-atur chargeShow 2; dinding; lepas; rekam recterang 9; colok; sleep 8; cetak recterang
-dinding; lepas; adb shell log -t ControlCenter "UJI colok"; colok; sleep 3; adb shell log -t ControlCenter "UJI foto"; adb exec-out screencap -p > mentah.png; adb shell log -t ControlCenter "UJI sesudah-foto"; convert mentah.png -resize 720x -quality 70 penuhterang.jpg; echo "GAMBAR-penuhterang-AWAL"; base64 -w 200 penuhterang.jpg; echo "GAMBAR-penuhterang-AKHIR"; sleep 8; shot penuhakhir
-adb shell dumpsys battery unplug
 tanda setelan
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; tap 422 2015; sleep 1.5
-for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 1700 540 500 250; sleep 0.4; done; sleep 1; besar bawah
-adb shell input swipe 540 600 540 1500 600; sleep 1; besar bawah2
-tap 664 2015; sleep 1.5; tap 540 487; sleep 1.5; besar pilihpopup; kirim --ei notif 40; sleep 2.5; besar hasilpopup; sleep 8
-tap 180 487; sleep 1.5; besar pilihkapsul; kirim --ei notif 41; sleep 3; besar hasilkapsul; sleep 8
+kirim --es atur notifyMode --ei nilai 1
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; tap 664 2015; sleep 2
+tap 210 725; sleep 2; besar pilihkapsul; kirim --ei notif 41; sleep 3; besar hasilkapsul; sleep 9
+tap 538 725; sleep 2; besar pilihpopup; kirim --ei notif 40; sleep 2.5; besar hasilpopup; sleep 9
+tap 870 725; sleep 2; besar pilihbawaan; kirim --ei notif 42; sleep 2.5; besar hasilbawaan
 echo "=== LOG ==="
 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -400
 echo "=== CRASH ==="
