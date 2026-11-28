@@ -229,7 +229,7 @@ class CapsuleView extends FrameLayout {
             }
         }
         invalidate();
-        long wait = moving || card == Island.MUSIC && island.playing() ? 0
+        long wait = moving ? 0
                 : card == Island.MUSIC || card == Island.NOTICE ? 33
                 : card != Island.NONE ? 200 : hug == Island.MUSIC && island.playing() ? 33
                 : hug == Island.RECORD || hug == Island.TIMER ? 100 : -1;
