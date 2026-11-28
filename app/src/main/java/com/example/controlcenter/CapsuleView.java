@@ -391,7 +391,7 @@ class CapsuleView extends FrameLayout {
         paint.setColor(0x33000000);
         c.save();
         c.clipOutPath(clip);
-        paint.setShadowLayer(30 * u, 0, 16 * u, skin.liquid ? 0x47000000 : 0x38000000);
+        
         c.drawRoundRect(glass, r, r, paint);
         paint.clearShadowLayer();
         c.restore();

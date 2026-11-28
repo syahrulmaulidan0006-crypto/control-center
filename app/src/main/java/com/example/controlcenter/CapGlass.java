@@ -127,7 +127,7 @@ final class CapGlass {
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         p.setColor(liquid ? 0x17FFFFFF : 0x29FFFFFF);
-        if (liquid) p.setShadowLayer(7 * u, 0, 4 * u, 0x33000000);
+        
         c.drawRoundRect(r, radius, radius, p);
         p.clearShadowLayer();
         p.setStyle(Paint.Style.STROKE);
