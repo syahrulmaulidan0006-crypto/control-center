@@ -36,6 +36,8 @@ final class Frost {
 
     /** Untuk tombol (paling bening) dan untuk permukaan berisi tulisan. */
     private static Bitmap picture, soft;
+    /** Potret terakhir berukuran setengah, belum diburamkan; dipakai kaca kapsul. */
+    private static Bitmap half;
     /** Selaput gelap tambahan (0..255) bila layar di belakang sangat terang. */
     private static int veil;
     private static float[] bright;
@@ -67,7 +69,7 @@ final class Frost {
             service.takeScreenshot(Display.DEFAULT_DISPLAY, worker,
                     new AccessibilityService.TakeScreenshotCallback() {
                 @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
-                    Bitmap clearer = null, reading = null;
+                    Bitmap clearer = null, reading = null, plain = null;
                     int shade = 0;
                     float[] map = null;
                     try (HardwareBuffer buffer = result.getHardwareBuffer()) {
@@ -77,10 +79,14 @@ final class Frost {
                         float haze = 1 - clear;
                         // Mode buram sengaja tidak terlalu bening.
                         clearer = soften(full, liquid ? 3 : 8,
-                                liquid ? 1 + Math.round(2 * haze) : 3 + Math.round(3 * haze));
+                                liquid ? 1 + Math.round(2 * haze) : 3 + Math.round(3 * haze),
+                                1.25f);
                         reading = soften(full, liquid ? 6 : 10,
-                                liquid ? 2 + Math.round(3 * haze) : 4 + Math.round(3 * haze));
-                        full.recycle();
+                                liquid ? 2 + Math.round(3 * haze) : 4 + Math.round(3 * haze),
+                                1.25f);
+                        plain = Bitmap.createScaledBitmap(full, Math.max(1, full.getWidth() / 2),
+                                Math.max(1, full.getHeight() / 2), true);
+                        if (plain != full) full.recycle();
                         shade = shade(reading);
                         map = lightMap(reading);
                     } catch (RuntimeException | OutOfMemoryError e) {
@@ -88,11 +94,13 @@ final class Frost {
                     }
                     Bitmap first = clearer, second = reading;
                     int darker = shade;
+                    Bitmap unblurred = plain;
                     float[] lights = map;
                     main.post(() -> {
                         if (first != null && second != null) {
                             picture = first;
                             soft = second;
+                            half = unblurred;
                             veil = darker;
                             bright = lights;
                             failed = false;
@@ -126,12 +134,18 @@ final class Frost {
     /** Potret terakhir yang sangat buram, untuk latar selayar penuh; null bila belum ada. */
     static Bitmap deep() {
         if (soft == null) return null;
-        try { return soften(soft, 2, 7); }
+        try { return soften(soft, 2, 7, 1.25f); }
         catch (RuntimeException | OutOfMemoryError e) { return null; }
     }
 
+    static Bitmap half() { return half; }
+
+    static int screenWidth() { return screenWidth; }
+
+    static int screenHeight() { return screenHeight; }
+
     /** Diperkecil, diburamkan seperlunya, dan warnanya sedikit dihidupkan. */
-    private static Bitmap soften(Bitmap full, int shrink, int radius) {
+    static Bitmap soften(Bitmap full, int shrink, int radius, float saturation) {
         int w = Math.max(1, full.getWidth() / shrink), h = Math.max(1, full.getHeight() / shrink);
         // Pengecilan bertahap agar tidak bergerigi.
         Bitmap small = full;
@@ -155,7 +169,7 @@ final class Frost {
         Bitmap blurred = Bitmap.createBitmap(from, w, h, Bitmap.Config.ARGB_8888);
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         ColorMatrix vivid = new ColorMatrix();
-        vivid.setSaturation(1.25f);
+        vivid.setSaturation(saturation);
         Paint colors = new Paint();
         colors.setColorFilter(new ColorMatrixColorFilter(vivid));
         new Canvas(out).drawBitmap(blurred, 0, 0, colors);
@@ -348,7 +362,7 @@ final class Frost {
         paint.setColorFilter(null);
         paint.setShader(shader);
         c.drawRoundRect(r, radius, radius, paint);
-        if (liquid) refract(c, r, radius, density);
+        if (liquid) lens(c, r, radius, density, paint);
         paint.setShader(null);
 
         light.setShader(null);
@@ -361,7 +375,7 @@ final class Frost {
         c.drawRoundRect(r, radius, radius, light);
     }
 
-    private static void refract(Canvas c, RectF r, float radius, float density) {
+    static void lens(Canvas c, RectF r, float radius, float density, Paint paint) {
         float small = Math.min(r.width(), r.height());
         float bezel = Math.min(small * 0.34f, 24 * density);
         if (bezel < 3 * density) return;

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.media.MediaMetadata;
@@ -28,7 +29,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
-import java.util.List;
+import android.widget.ImageView;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Kapsul melayang di balik kamera: memutuskan kapan ia keluar, apa isinya (musik, notifikasi,
@@ -67,6 +70,9 @@ class Island {
     private final WindowManager wm;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private CapsuleView view;
+    /** Latar buram seluruh layar, di belakang kapsul; null bila tidak dipakai. */
+    private ImageView wall;
+    private final ExecutorService painter = Executors.newSingleThreadExecutor();
     private WindowManager.LayoutParams params;
     private boolean running, typing, touching;
     private long chargeUntil, peekUntil;
@@ -75,7 +81,7 @@ class Island {
     private int attempt;
     /** Nomor potret saat jari menyentuh kapsul; -1 bila bukan dari sentuhan. */
     private int touchShot = -1;
-    private List<Lyrics.Line> words;
+    private Lyrics.Result words;
     private long wordsAt;
     private float downX, downY;
     private boolean dragging;
@@ -126,6 +132,7 @@ class Island {
 
     void stop() {
         running = false;
+        painter.shutdownNow();
         handler.removeCallbacksAndMessages(null);
         remove();
     }
@@ -261,12 +268,12 @@ class Island {
         }
         player = found;
         state = found == null ? null : found.getPlaybackState();
-        String before = title;
+        String before = title, singer = artist;
+        long length = duration;
         cover = null;
         title = artist = album = "";
         duration = 0;
         MediaMetadata m = found == null ? null : found.getMetadata();
-        if (!title.equals(before)) words = null;
         if (m == null) return;
         title = string(m, MediaMetadata.METADATA_KEY_TITLE);
         artist = string(m, MediaMetadata.METADATA_KEY_ARTIST);
@@ -275,7 +282,7 @@ class Island {
         cover = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (cover == null) cover = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (cover == null) cover = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if (!title.equals(before)) words = null;
+        if (!title.equals(before) || !artist.equals(singer) || duration != length) words = null;
         // Lagu baru: perlihatkan sebentar walau tidak diminta terus memeluk kamera.
         if (playing && !title.equals(before)) peekUntil = SystemClock.elapsedRealtime() + 5000;
     }
@@ -313,14 +320,28 @@ class Island {
     }
 
     /** Dipanggil tiap bingkai kartu musik, jadi hasilnya disimpan sebentar. */
-    List<Lyrics.Line> lyrics() {
+    Lyrics.Result lyrics() {
         long now = SystemClock.elapsedRealtime();
-        if (words == null || now - wordsAt > 500) {
+        if (words == null || now - wordsAt > 400) {
             wordsAt = now;
             words = Lyrics.of(service, title, artist, album, duration);
         }
         return words;
     }
+
+    /** Tombol di bagian lirik: nyalakan, cari lagi, atau coba lagi. */
+    void lyricsAction() {
+        Lyrics.Result now = lyrics();
+        if (now.state == Lyrics.OFF) {
+            Prefs.of(service).edit().putBoolean(Lyrics.KEY, true).apply();
+        } else {
+            Lyrics.forget(title, artist, duration);
+        }
+        words = null;
+        if (view != null) view.kick();
+    }
+
+    boolean liquid() { return view == null || view.skin() == null || view.skin().liquid; }
 
     /** Sisa waktu hitung mundur. */
     String clock() {
@@ -380,8 +401,14 @@ class Island {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         params.y = offset;
+        // Dipasang lebih dulu agar berada di bawah kapsul.
+        removeWall();
+        addWall();
         try { wm.addView(made, params); }
-        catch (RuntimeException e) { return false; }
+        catch (RuntimeException e) {
+            removeWall();
+            return false;
+        }
         view = made;
         return true;
     }
@@ -405,6 +432,8 @@ class Island {
         Runnable show = () -> {
             if (view != target || mine != attempt || pending != kind) return;
             pending = NONE;
+            // Potret belum selesai diolah: kartunya memakai isian biasa.
+            if (target.skin() == null) target.skin(new CapGlass(service), null);
             Face face = kind == MUSIC ? new MusicFace(service, target.u, this)
                     : kind == CHARGE ? new ChargeFace(service, target.u, this)
                     : kind == NOTICE ? new NoticeFace(service, target.u, this, note)
@@ -419,32 +448,90 @@ class Island {
             show.run();
             return;
         }
+        // Sesudah potret siap, gambarnya diburamkan dulu di luar utas utama.
+        int[] used = new int[1];
+        Runnable paintThen = () -> {
+            if (view != target || mine != attempt || pending != kind) return;
+            CapGlass skin = new CapGlass(service);
+            Bitmap half = Frost.half();
+            if (Frost.generation() == used[0] || half == null) {
+                target.skin(skin, null);
+                show.run();
+                return;
+            }
+            skin.screenWidth = Frost.screenWidth();
+            skin.screenHeight = Frost.screenHeight();
+            float unit = target.u;
+            painter.execute(() -> {
+                try { skin.prepare(half, unit); }
+                catch (RuntimeException | OutOfMemoryError e) {
+                    Log.w("ControlCenter", "kaca kapsul gagal diolah: " + e);
+                }
+                handler.post(() -> {
+                    if (view != target || mine != attempt || pending != kind) return;
+                    if (skin.card != null) Frost.enable(target);
+                    target.skin(skin, behind(skin));
+                    Log.i("ControlCenter", "kaca kapsul: " + (skin.card != null) + " gaya "
+                            + (skin.liquid ? "cair" : "kaca") + (skin.blurred ? " buram"
+                            : " bening"));
+                    show.run();
+                });
+            });
+        };
         if (shot >= 0) {
             // Layar sudah dipotret saat jari menyentuh; tunggu hasilnya saja, karena
             // sistem menolak dua potret yang terlalu rapat.
             long until = SystemClock.uptimeMillis() + 450;
+            used[0] = shot;
             handler.post(new Runnable() {
                 @Override public void run() {
-                    if (Frost.generation() != shot) Frost.enable(target);
-                    else if (SystemClock.uptimeMillis() < until) {
+                    if (Frost.generation() == shot && SystemClock.uptimeMillis() < until) {
                         handler.postDelayed(this, 30);
                         return;
                     }
-                    show.run();
+                    paintThen.run();
                 }
             });
-            return;
+        } else {
+            // Kacanya memakai potret layar, sama seperti popup dan control center.
+            Frost.disable(target);
+            service.thaw();
+            used[0] = Frost.generation();
+            Frost.capture(service, paintThen);
         }
-        // Kacanya memakai potret layar, sama seperti popup dan control center.
-        Frost.disable(target);
-        service.thaw();
-        int before = Frost.generation();
-        Frost.capture(service, () -> {
-            if (view != target || mine != attempt || pending != kind) return;
-            if (Frost.generation() != before) Frost.enable(target);
-            show.run();
-        });
-        handler.postDelayed(show, 500);
+        handler.postDelayed(show, 900);
+    }
+
+    /** Jendela latar buram yang tidak menerima sentuhan, tepat di bawah kapsul. */
+    private View behind(CapGlass skin) {
+        if (wall == null || skin.wall == null) return null;
+        wall.setImageBitmap(skin.wall);
+        return wall;
+    }
+
+    private void addWall() {
+        if (!Prefs.is(service, CapGlass.BEHIND, false)) return;
+        ImageView made = new ImageView(service);
+        made.setScaleType(ImageView.ScaleType.FIT_XY);
+        // Sedikit digelapkan.
+        made.setColorFilter(0x2E000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
+        made.setVisibility(View.GONE);
+        DisplayMetrics screen = new DisplayMetrics();
+        service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)
+                .getRealMetrics(screen);
+        WindowManager.LayoutParams p = service.params(screen.widthPixels, screen.heightPixels,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.format = PixelFormat.TRANSLUCENT;
+        try {
+            wm.addView(made, p);
+            wall = made;
+        } catch (RuntimeException e) {
+            Log.w("ControlCenter", "latar buram gagal dipasang: " + e);
+        }
     }
 
     private void schedule(int kind) {
@@ -486,7 +573,8 @@ class Island {
     /** Sentuhan di luar kartu. Notifikasi dibiarkan agar tidak hilang tanpa sengaja. */
     void outside() {
         int open = view == null ? NONE : view.card();
-        if (open != NONE && open != NOTICE) closeCard();
+        if (open == NOTICE) view.hideBehind();
+        else if (open != NONE) closeCard();
     }
 
     /** Selama disentuh kartunya jangan menutup sendiri. */
@@ -564,7 +652,10 @@ class Island {
 
     /** Layar di belakang berganti atau akan dipotret lagi: kartu memakai isian biasa. */
     void thaw() {
-        if (view != null && !typing && Frost.enabled(view)) Frost.disable(view);
+        if (view != null && !typing && Frost.enabled(view)) {
+            Frost.disable(view);
+            view.hideBehind();
+        }
     }
 
     private void remove() {
@@ -575,6 +666,13 @@ class Island {
         swipe = null;
         CapsuleView old = view;
         view = null;
+        if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
+        removeWall();
+    }
+
+    private void removeWall() {
+        ImageView old = wall;
+        wall = null;
         if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
     }
 }
