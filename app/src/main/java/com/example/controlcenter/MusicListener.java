@@ -21,7 +21,8 @@ import java.util.Map;
 
 /**
  * Akses notifikasi: dipakai untuk sinkron musik, popup, pusat notifikasi, dan suara.
- * Data hanya diproses di perangkat; aplikasi tidak memiliki izin internet.
+ * Notifikasi hanya diproses di perangkat. Izin internet dipakai Lyrics saja, dan hanya bila
+ * sakelar lirik dinyalakan.
  */
 public class MusicListener extends NotificationListenerService {
     private static MusicListener instance;

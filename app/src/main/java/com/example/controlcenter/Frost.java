@@ -123,6 +123,13 @@ final class Frost {
         }
     }
 
+    /** Potret terakhir yang sangat buram, untuk latar selayar penuh; null bila belum ada. */
+    static Bitmap deep() {
+        if (soft == null) return null;
+        try { return soften(soft, 2, 7); }
+        catch (RuntimeException | OutOfMemoryError e) { return null; }
+    }
+
     /** Diperkecil, diburamkan seperlunya, dan warnanya sedikit dihidupkan. */
     private static Bitmap soften(Bitmap full, int shrink, int radius) {
         int w = Math.max(1, full.getWidth() / shrink), h = Math.max(1, full.getHeight() / shrink);

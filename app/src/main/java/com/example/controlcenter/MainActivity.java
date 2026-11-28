@@ -239,21 +239,82 @@ public class MainActivity extends Activity {
                 + "Matikan bila tombol volume ingin dipakai memotret.");
         title("Gerak dan sentuhan", 18);
         toggle("Getar halus saat disentuh", Haptic.KEY, true);
-        toggle("Animasi cas selayar penuh", "chargeAnim", true);
-        note("Tampil sekitar 5 detik di atas animasi bawaan saat pengisi daya dicolok. "
-                + "Ketuk untuk menutup.");
-        title("Kapsul melayang", 18);
-        toggle("Tampilkan kapsul", Island.ON, true);
-        note("Muncul di atas layar saat ada lagu, hitung mundur, atau baru mengisi daya. "
-                + "Ketuk untuk membesarkan.");
-        position();
+        title("Kapsul kamera", 18);
+        choice("Mode kapsul", Island.MODE, Island.mode(this),
+                "Selalu tampil", "Sembunyi di kamera", "Mati");
+        note("Sembunyi di kamera: kapsul keluar hanya saat ada yang ditampilkan. Mati: kapsul "
+                + "hanya muncul saat merekam layar, sebagai tombol berhenti. Ketuk kapsul untuk "
+                + "membesarkan; tarik ke bawah untuk membuka panel.");
+        title("Keluar sendiri saat", 16);
+        toggle("Musik diputar", Island.ON_MUSIC, true);
+        toggle("Musik tetap memeluk kamera", Island.HUG_MUSIC, true);
+        note("Bila dimatikan, kapsul hanya muncul beberapa detik tiap ganti lagu.");
+        toggle("Hitung mundur berjalan", Island.ON_TIMER, true);
+        title("Saat dicas tampilkan", 16);
+        choice("Saat dicas", Island.CHARGING, Island.chargeShow(this),
+                "Kapsul", "Kartu penuh", "Keduanya", "Bawaan HP");
+        note("Kartu penuh menutupi animasi bawaan sekitar 6 detik; ketuk untuk menutup. "
+                + "Keduanya: kartu penuh, lalu kapsul menampilkan persen.");
+        title("Lirik lagu", 16);
+        toggle("Cari lirik dari internet", Lyrics.KEY, false);
+        note("Saat dinyalakan, judul lagu, nama penyanyi, nama album, dan panjang lagu dikirim "
+                + "ke lrclib.net untuk mencari lirik bersinkron. Tidak semua lagu tersedia. "
+                + "Dimatikan: aplikasi tidak memakai internet sama sekali.");
+        title("Pas-kan dengan kamera", 16);
+        position("Jarak kapsul dari atas", Island.TOP, 60, 0);
+        position("Lebar kapsul", Island.WIDTH, 100, 45);
+    }
+
+    /** Satu baris pilihan; yang dipakai diberi garis hijau. */
+    private void choice(String name, String key, int chosen, String... options) {
+        LinearLayout c = card();
+        c.setPadding(dp(6), dp(6), dp(6), dp(6));
+        c.setGravity(Gravity.FILL_VERTICAL);
+        for (int i = 0; i < options.length; i++) {
+            int index = i;
+            boolean on = i == chosen;
+            TextView t = label(options[i], 13, Color.WHITE);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setGravity(Gravity.CENTER);
+            t.setMinHeight(dp(48));
+            t.setPadding(dp(4), dp(4), dp(4), dp(4));
+            if (on) {
+                GradientDrawable d = new GradientDrawable();
+                d.setCornerRadius(dp(18));
+                d.setColor(0x3D3BE08F);
+                d.setStroke(dp(2), 0xFF5CF29A);
+                t.setBackground(d);
+            }
+            t.setContentDescription(name + ": " + options[i] + (on ? ", dipakai" : ""));
+            t.setOnClickListener(v -> {
+                Prefs.of(this).edit().putInt(key, index).commit();
+                Haptic.click(this);
+                refreshService();
+                rebuildHere();
+            });
+            Motion.press(t);
+            c.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
+        }
     }
 
     private void notices() {
         note("Popup terakhir: " + Diag.read(this));
-        button("Tes popup sekarang", this::test);
-        title("Popup dan suara", 18);
-        toggle("Popup notifikasi", "popup", true);
+        button("Tes notifikasi sekarang", this::test);
+        title("Notifikasi tampil di", 18);
+        int where = Island.notifyMode(this);
+        choice("Notifikasi tampil di", Island.NOTIFY, where,
+                "Kapsul kamera", "Popup kaca", "Bawaan HP");
+        note(where == Island.NOTIFY_CAPSULE
+                ? "Notifikasi turun dari kamera seperti tetesan air. Bila mode kapsul Mati, "
+                        + "dipakai popup kaca."
+                : where == Island.NOTIFY_POPUP ? "Popup kaca meluncur dari atas."
+                : "Aplikasi ini tidak menampilkan popup. Pusat notifikasi tetap bekerja.");
+        if (where == Island.NOTIFY_SYSTEM && Settings.Global.getInt(getContentResolver(),
+                "heads_up_notifications_enabled", 1) != 1) {
+            button("Popup bawaan masih dimatikan. Nyalakan kembali (Shizuku)",
+                    () -> headsUp(true));
+        }
+        title("Suara", 18);
         toggle("Suara notifikasi", "sound", true);
         toggle("Getar saat ada notifikasi", "vibrate", true);
         note("Suara mengikuti volume dering dan diam saat HP dalam mode getar atau senyap. "
@@ -263,6 +324,7 @@ public class MainActivity extends Activity {
         title("Privasi dan permainan", 18);
         toggle("Sembunyikan isi pesan", "hideContent", false);
         toggle("Sembunyikan popup saat layar penuh", "hideFullscreen", true);
+        note("Berlaku untuk popup, kapsul notifikasi, dan animasi cas.");
     }
 
     private void advanced() {
@@ -299,18 +361,18 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Jarak kapsul dari tepi atas, disesuaikan dengan letak kamera tiap HP. */
-    private void position() {
+    /** Letak dan lebar kapsul, disesuaikan dengan kamera tiap HP. */
+    private void position(String title, String key, int max, int fallback) {
         LinearLayout c = card();
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.NO_GRAVITY);
-        int now = Prefs.of(this).getInt(Island.TOP, 2);
-        TextView name = label("Jarak kapsul dari atas: " + now, 15, Color.WHITE);
+        int now = Prefs.of(this).getInt(key, fallback);
+        TextView name = label(title + ": " + now, 15, Color.WHITE);
         c.addView(name);
-        slider(c, "Jarak kapsul dari atas", 60, now,
-                value -> name.setText("Jarak kapsul dari atas: " + value),
+        slider(c, title, max, now,
+                value -> name.setText(title + ": " + value),
                 value -> {
-                    Prefs.of(this).edit().putInt(Island.TOP, value).commit();
+                    Prefs.of(this).edit().putInt(key, value).commit();
                     refreshService();
                 });
     }
@@ -641,7 +703,8 @@ public class MainActivity extends Activity {
             c.setContentDescription(name + (on ? ", nyala" : ", mati"));
             if (key.equals("leftSwipe") || key.equals("noSwipeLand") || key.equals("sound")
                     || key.equals("muteNative") || key.equals("vibrate")
-                    || key.equals(Island.ON)) {
+                    || key.equals(Island.ON_MUSIC) || key.equals(Island.HUG_MUSIC)
+                    || key.equals(Island.ON_TIMER)) {
                 refreshService();
             }
         });

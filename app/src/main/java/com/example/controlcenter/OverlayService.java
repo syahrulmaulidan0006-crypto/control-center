@@ -87,16 +87,21 @@ public class OverlayService extends AccessibilityService {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_POWER_DISCONNECTED.equals(i.getAction())) {
                 waiting = 0;
-                if (charging != null) charging.close();
+                capturing = false;
+                if (charging != null) charging.dismiss();
+                if (island != null) island.unplugged();
                 return;
             }
             showCharging();
-            if (island != null) island.charging();
         }
     };
 
+    /** Menunggu potret layar untuk latar animasi cas. */
+    private boolean capturing;
+
     private void showCharging() {
-        if (!Prefs.is(this, "chargeAnim", true) || charging != null
+        int show = Island.chargeShow(this);
+        if (show == Island.CHARGE_SYSTEM || charging != null || capturing
                 || getSystemService(android.media.AudioManager.class).getMode()
                         != android.media.AudioManager.MODE_NORMAL) return;
         if (!getSystemService(PowerManager.class).isInteractive()) {
@@ -105,13 +110,33 @@ public class OverlayService extends AccessibilityService {
             return;
         }
         if (Prefs.is(this, "hideFullscreen", true) && fullscreen()) return;
+        if (show == Island.CHARGE_CAPSULE) {
+            if (island != null) island.charging();
+            return;
+        }
+        Glass.load(this);
+        capturing = true;
+        thaw();
+        int before = Frost.generation();
+        Runnable open = () -> {
+            if (!capturing) return;
+            capturing = false;
+            addCharging(Frost.generation() != before, show == Island.CHARGE_BOTH);
+        };
+        // Layar dipotret dulu agar latarnya bisa diburamkan.
+        Frost.capture(this, open);
+        keys.postDelayed(open, 900);
+    }
+
+    private void addCharging(boolean fresh, boolean thenCapsule) {
         // Sumber yang sama dengan angka baterai di status bar.
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (battery == null) return;
+        if (battery == null || charging != null || wm == null) return;
         int level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 0) * 100
                 / Math.max(1, battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100));
-        Glass.load(this);
-        ChargeView view = new ChargeView(this, Math.max(0, Math.min(100, level)));
+        boolean capsule = thenCapsule && Island.mode(this) != Island.OFF;
+        ChargeView view = new ChargeView(this, Math.max(0, Math.min(100, level)),
+                fresh ? Frost.deep() : null, !capsule);
         // Selayar penuh di atas animasi bawaan; satu ketukan menutupnya.
         WindowManager.LayoutParams lp = params(-1, -1,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -121,12 +146,16 @@ public class OverlayService extends AccessibilityService {
         charging = view;
         android.util.Log.i("ControlCenter", "animasi cas: " + level);
         islandRefresh();
-        view.play(this::removeCharging);
+        view.play(plugged -> {
+            removeCharging();
+            if (plugged && capsule && island != null) island.chargingHug();
+        });
     }
 
     private void removeCharging() {
-        if (charging != null && charging.isAttachedToWindow()) wm.removeView(charging);
+        ChargeView old = charging;
         charging = null;
+        if (old != null && old.isAttachedToWindow()) wm.removeView(old);
         islandRefresh();
     }
 
@@ -231,6 +260,7 @@ public class OverlayService extends AccessibilityService {
         String now = event.getPackageName() + "/" + event.getClassName();
         if (now.equals(front)) return;
         front = now;
+        if (island != null) island.thaw();
         if (banner instanceof Banner && !((Banner) banner).typing()
                 && Frost.enabled(banner)) {
             Frost.disable(banner);
@@ -309,6 +339,7 @@ public class OverlayService extends AccessibilityService {
         instance = null;
         if (island != null) island.stop();
         island = null;
+        capturing = false;
         removePanel();
         removeCharging();
         keys.removeCallbacks(repeat);
@@ -377,10 +408,21 @@ public class OverlayService extends AccessibilityService {
         lp.gravity = Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT);
         if (land && offInLand) lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
 
+        area.setOnTouchListener(swipeListener(left));
+        wm.addView(area, lp);
+        return area;
+    }
+
+    /** Gerakan tarik ke bawah yang sama untuk kapsul; null bila sisi itu dimatikan. */
+    View.OnTouchListener swipe(boolean left) {
+        return left && !Prefs.is(this, "leftSwipe", true) ? null : swipeListener(left);
+    }
+
+    private View.OnTouchListener swipeListener(boolean left) {
         final float[] start = new float[1];
         final boolean[] active = new boolean[1];
         final VelocityTracker[] tracker = new VelocityTracker[1];
-        area.setOnTouchListener((v, e) -> {
+        return (v, e) -> {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 start[0] = e.getRawY();
@@ -423,16 +465,15 @@ public class OverlayService extends AccessibilityService {
                 }
             }
             return true;
-        });
-        wm.addView(area, lp);
-        return area;
+        };
     }
 
     /**
      * Sebelum memotret lagi, popup yang masih tampil dibuat tembus supaya ia tidak
      * menggambar potret yang berisi dirinya sendiri.
      */
-    private void thaw() {
+    void thaw() {
+        if (island != null) island.thaw();
         if (banner != null && Frost.enabled(banner)) Frost.disable(banner);
         if (volume != null && Frost.enabled(volume)) Frost.disable(volume);
     }
@@ -515,7 +556,8 @@ public class OverlayService extends AccessibilityService {
     }
 
     private boolean showBanner(StatusBarNotification note) {
-        if (!Prefs.is(this, "popup", true)) return skip("popup dimatikan di pengaturan");
+        int mode = Island.notifyMode(this);
+        if (mode == Island.NOTIFY_SYSTEM) return skip("dipilih popup bawaan HP");
         if (panel != null) return skip("panel sedang terbuka");
         if (!getSystemService(PowerManager.class).isInteractive()
                 || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
@@ -523,6 +565,11 @@ public class OverlayService extends AccessibilityService {
         }
         if (Prefs.is(this, "hideFullscreen", true) && fullscreen()) {
             return skip("layar mendatar (mode game)");
+        }
+        if (island != null && island.typing()) return skip("sedang mengetik balasan");
+        if (mode == Island.NOTIFY_CAPSULE && island != null && island.notify(note)) {
+            Diag.popup(this, "tampil di kapsul");
+            return true;
         }
         boolean reuse = false, replacing = banner != null;
         // Jangan ganti popup yang sedang dipakai mengetik balasan.
