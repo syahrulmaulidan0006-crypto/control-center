@@ -272,7 +272,7 @@ class MusicFace extends Face {
                 float sung = Water.clamp((now - lines.get(i).at)
                         / Math.max(0.5f, end - lines.get(i).at - 0.3f));
                 paint.setColor(0xFFFFFFFF);
-                paint.setShader(new LinearGradient(x, 0, x + wide, 0,
+                if (false) paint.setShader(new LinearGradient(x, 0, x + wide, 0,
                         new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x73FFFFFF, 0x73FFFFFF},
                         new float[]{0, Water.clamp(sung - 0.04f),
                                 Math.max(Water.clamp(sung - 0.04f), Water.clamp(sung + 0.04f)),
