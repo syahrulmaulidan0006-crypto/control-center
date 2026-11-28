@@ -8,7 +8,6 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -55,7 +54,6 @@ final class CapGlass {
     float radius(float liquidRadius) { return liquid ? liquidRadius : 24; }
 
     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private static final Path clip = new Path();
 
     /**
      * Isi dan tepi kartu pada persegi r (piksel). place memetakan potret ke kanvas; live salah
@@ -64,48 +62,40 @@ final class CapGlass {
     void draw(Canvas c, RectF r, float radius, float u, Matrix place, boolean live, float t) {
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(null);
-        paint.setColor(0xFFFFFFFF);
-        c.save();
-        clip.reset();
-        clip.addRoundRect(r, radius, radius, Path.Direction.CW);
-        c.clipPath(clip);
         if (live && card != null) {
             BitmapShader shader = new BitmapShader(card, Shader.TileMode.CLAMP,
                     Shader.TileMode.CLAMP);
             shader.setLocalMatrix(place);
+            paint.setColor(0xFFFFFFFF);
             paint.setShader(shader);
-            c.drawRect(r, paint);
+            c.drawRoundRect(r, radius, radius, paint);
             // Liquid glass membiaskan gambar di pinggirnya seperti lensa.
             if (liquid) Frost.lens(c, r, radius, u, paint);
             paint.setShader(null);
             if (liquid) {
-                paint.setColor(blurred ? 0x520E0E22 : 0x290E0E22);
-                c.drawRect(r, paint);
+                fill(c, r, radius, blurred ? 0x520E0E22 : 0x290E0E22);
             } else if (blurred) {
-                paint.setColor(0x4D0E1024);
-                c.drawRect(r, paint);
+                fill(c, r, radius, 0x4D0E1024);
                 paint.setColor(0xFFFFFFFF);
                 paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0x2BFFFFFF,
                         0x1AFFFFFF, Shader.TileMode.CLAMP));
-                c.drawRect(r, paint);
+                c.drawRoundRect(r, radius, radius, paint);
+                paint.setShader(null);
             } else {
-                paint.setColor(0x1FFFFFFF);
-                c.drawRect(r, paint);
+                fill(c, r, radius, 0x1FFFFFFF);
                 // Sedikit gelap agar tulisan putih tetap terbaca di layar terang.
-                paint.setColor(0x24000000);
-                c.drawRect(r, paint);
+                fill(c, r, radius, 0x24000000);
             }
         } else {
-            paint.setColor(0xDB12112A);
-            c.drawRect(r, paint);
-            if (!liquid) {
-                paint.setColor(0x17FFFFFF);
-                c.drawRect(r, paint);
-            }
+            fill(c, r, radius, 0xDB12112A);
+            if (!liquid) fill(c, r, radius, 0x17FFFFFF);
         }
-        paint.setShader(null);
-        c.restore();
         rim(c, r, radius, u, t);
+    }
+
+    private static void fill(Canvas c, RectF r, float radius, int color) {
+        paint.setColor(color);
+        c.drawRoundRect(r, radius, radius, paint);
     }
 
     private void rim(Canvas c, RectF r, float radius, float u, float t) {
