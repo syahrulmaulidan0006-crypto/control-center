@@ -2,19 +2,13 @@ package com.example.controlcenter;
 
 import android.app.KeyguardManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
-import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -24,40 +18,77 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.provider.AlarmClock;
-import android.text.TextUtils;
+import android.service.notification.StatusBarNotification;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.view.animation.AccelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.view.inputmethod.InputMethodManager;
+import java.util.List;
 
-/** Kapsul melayang di atas layar untuk hitung mundur, lagu, dan pengisian daya. */
+/**
+ * Kapsul melayang di balik kamera: memutuskan kapan ia keluar, apa isinya (musik, notifikasi,
+ * cas, hitung mundur, rekaman), dan kapan masuk lagi. Gambarnya ada di CapsuleView.
+ */
 class Island {
-    static final String ON = "island", TOP = "islandY", TIMER_END = "timerEnd";
-    private static final int NONE = 0, TIMER = 1, MUSIC = 2, CHARGE = 3, RECORD = 4;
-    private static final int RED = 0xFFFF453A;
-    private static final int BLACK = 0xF2080A10, GREEN = 0xFF37D98A, AMBER = 0xFFFFB43C;
+    static final String MODE = "capMode", TOP = "capTop", WIDTH = "capWidth",
+            ON_MUSIC = "capMusic", HUG_MUSIC = "capHug", ON_TIMER = "capTimer",
+            NOTIFY = "notifyMode", CHARGING = "chargeShow", TIMER_END = "timerEnd";
+    /** Pilihan mode kapsul. */
+    static final int ALWAYS = 0, HIDDEN = 1, OFF = 2;
+    /** Pilihan tempat notifikasi. */
+    static final int NOTIFY_CAPSULE = 0, NOTIFY_POPUP = 1, NOTIFY_SYSTEM = 2;
+    /** Pilihan tampilan saat dicas. */
+    static final int CHARGE_CAPSULE = 0, CHARGE_FULL = 1, CHARGE_BOTH = 2, CHARGE_SYSTEM = 3;
+    /** Jenis isi kapsul. */
+    static final int NONE = 0, TIMER = 1, MUSIC = 2, CHARGE = 3, RECORD = 4, NOTICE = 5,
+            IDLE = 6;
+
+    static int mode(Context c) {
+        // Pengaturan dari versi lama: kapsul dimatikan.
+        return Prefs.of(c).getInt(MODE, Prefs.is(c, "island", true) ? HIDDEN : OFF);
+    }
+
+    static int notifyMode(Context c) {
+        return Prefs.of(c).getInt(NOTIFY, Prefs.is(c, "popup", true) ? NOTIFY_POPUP
+                : NOTIFY_SYSTEM);
+    }
+
+    static int chargeShow(Context c) {
+        return Prefs.of(c).getInt(CHARGING, Prefs.is(c, "chargeAnim", true) ? CHARGE_BOTH
+                : CHARGE_SYSTEM);
+    }
 
     private final OverlayService service;
     private final WindowManager wm;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Window window;
-    private boolean expanded, running;
-    private long chargeUntil;
+    private CapsuleView view;
+    private WindowManager.LayoutParams params;
+    private boolean running, typing, touching;
+    private long chargeUntil, peekUntil;
+    /** Kartu yang menunggu potret layar sebelum dibuka. */
+    private int pending = NONE;
+    private int attempt;
+    /** Nomor potret saat jari menyentuh kapsul; -1 bila bukan dari sentuhan. */
+    private int touchShot = -1;
+    private List<Lyrics.Line> words;
+    private long wordsAt;
+    private float downX, downY;
+    private boolean dragging;
+    private View.OnTouchListener swipe;
 
     // Isi yang sedang ditampilkan.
-    private int kind = NONE;
     private long timerEnd;
     private int level;
     private MediaController player;
+    private PlaybackState state;
     private Bitmap cover;
-    private String title = "", artist = "";
+    private String title = "", artist = "", album = "";
+    private long duration;
     private boolean playing;
 
     private final Runnable poll = new Runnable() {
@@ -66,7 +97,7 @@ class Island {
             if (running) handler.postDelayed(this, 1000);
         }
     };
-    private final Runnable autoCollapse = () -> expand(false);
+    private final Runnable autoClose = this::closeCard;
 
     Island(OverlayService service) {
         this.service = service;
@@ -84,62 +115,137 @@ class Island {
         if (running) handler.post(poll);
     }
 
+    /** Periksa lagi sesaat kemudian, setelah pemutar musik sempat berubah. */
+    void soon() { handler.postDelayed(this::refresh, 250); }
+
     /** Hapus tanpa animasi, misalnya karena posisinya diubah di pengaturan. */
     void reset() {
-        remove(false);
+        remove();
         refresh();
     }
 
     void stop() {
         running = false;
         handler.removeCallbacksAndMessages(null);
-        remove(false);
+        remove();
     }
 
+    /** Dicas dan kapsul yang dipilih: mekar sebentar lalu memeluk kamera. */
     void charging() {
-        chargeUntil = SystemClock.elapsedRealtime() + 10000;
+        chargeUntil = SystemClock.elapsedRealtime() + 9000;
+        readBattery();
+        if (mode(service) != OFF && usable(true) && !typing && card() != NOTICE) {
+            open(CHARGE, null);
+        } else {
+            refresh();
+        }
+    }
+
+    /** Sesudah animasi cas selayar penuh: cukup memeluk kamera beberapa detik. */
+    void chargingHug() {
+        chargeUntil = SystemClock.elapsedRealtime() + 5000;
         refresh();
     }
 
-    private boolean allowed() {
-        // Saat merekam, kapsul selalu tersedia sebagai tombol berhenti.
-        boolean recording = RecordService.since > 0;
-        return (recording || Prefs.is(service, ON, true)) && !service.busy()
-                && (recording || service.getResources().getConfiguration().orientation
-                        == Configuration.ORIENTATION_PORTRAIT)
+    void unplugged() {
+        chargeUntil = 0;
+        if (card() == CHARGE) closeCard();
+        refresh();
+    }
+
+    boolean typing() { return typing; }
+
+    /** Tampilkan notifikasi lewat kapsul; false bila keadaannya tidak memungkinkan. */
+    boolean notify(StatusBarNotification note) {
+        if (mode(service) == OFF || !usable(false)) return false;
+        readMusic();
+        open(NOTICE, note);
+        return true;
+    }
+
+    private int card() { return pending != NONE ? pending : view == null ? NONE : view.card(); }
+
+    private boolean portrait() {
+        return service.getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    private boolean locked() {
+        return service.getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+
+    /** Layar bisa ditempati kapsul. Saat terkunci hanya untuk pengisian daya. */
+    private boolean usable(boolean charge) {
+        return !service.busy() && portrait()
                 && service.getSystemService(PowerManager.class).isInteractive()
-                && !service.getSystemService(KeyguardManager.class).isKeyguardLocked();
+                && (charge || !locked());
     }
 
     private void update() {
-        if (!allowed()) { remove(false); return; }
-        read();
-        if (kind == NONE) { remove(true); return; }
-        if (window == null) show();
-        else window.bind();
-    }
-
-    private void read() {
-        findPlayer();
+        boolean recording = RecordService.since > 0;
+        if (service.busy() || !service.getSystemService(PowerManager.class).isInteractive()
+                || !recording && !portrait()) {
+            // Selagi jari masih menarik panel dari kapsul, jendelanya hanya disembunyikan.
+            if (dragging && view != null) view.setAlpha(0);
+            else remove();
+            return;
+        }
+        if (view != null && !dragging) view.setAlpha(1);
+        boolean locked = locked();
+        readMusic();
         long end = MusicListener.countdown();
         if (end == 0) end = Prefs.of(service).getLong(TIMER_END, 0);
         long now = System.currentTimeMillis();
         timerEnd = end > now ? end : 0;
-        // Lagu yang dijeda tetap tampil selagi kapsulnya sedang dibuka.
-        boolean music = player != null && (playing || expanded && kind == MUSIC);
-        int next = RecordService.since > 0 ? RECORD : timerEnd > 0 ? TIMER : music ? MUSIC
-                : SystemClock.elapsedRealtime() < chargeUntil ? CHARGE : NONE;
-        if (next == CHARGE) {
-            Intent battery = service.registerReceiver(null,
-                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (battery == null) next = NONE;
-            else level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
-                    / Math.max(1, battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+        boolean charge = SystemClock.elapsedRealtime() < chargeUntil;
+        if (charge) readBattery();
+
+        int open = card();
+        if (open != NONE) {
+            if (locked && open != CHARGE) { remove(); return; }
+            if (open == MUSIC && player == null || open == TIMER && timerEnd == 0
+                    || open == RECORD && !recording) closeCard();
+            if (view != null) view.kick();
+            return;
         }
-        kind = next;
+        int mode = mode(service);
+        int kind = recording ? RECORD : NONE;
+        if (mode != OFF && kind == NONE) {
+            if (charge) kind = CHARGE;
+            else if (timerEnd > 0 && Prefs.is(service, ON_TIMER, true)) kind = TIMER;
+            else if (playing && Prefs.is(service, ON_MUSIC, true) && (mode == ALWAYS
+                    || Prefs.is(service, HUG_MUSIC, true)
+                    || SystemClock.elapsedRealtime() < peekUntil)) kind = MUSIC;
+            else if (mode == ALWAYS) kind = IDLE;
+        }
+        if (locked && kind != CHARGE) { remove(); return; }
+        if (kind == NONE) {
+            if (view != null) {
+                CapsuleView old = view;
+                old.leave(() -> { if (view == old && old.card() == NONE) remove(); });
+            }
+            return;
+        }
+        boolean fresh = view == null;
+        if (fresh && !add()) return;
+        if (view.hug() != kind) {
+            Log.i("ControlCenter", "kapsul tampil: " + kind);
+        }
+        view.hug(kind, true);
+        size(view.hugWidth(), view.hugHeight());
     }
 
-    private void findPlayer() {
+    private void readBattery() {
+        Intent battery = service.registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            level = Math.max(0, Math.min(100,
+                    battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
+                            / Math.max(1, battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100))));
+        }
+    }
+
+    private void readMusic() {
         MediaController found = null;
         playing = false;
         try {
@@ -154,385 +260,316 @@ class Island {
             // Izin akses notifikasi belum diberikan.
         }
         player = found;
+        state = found == null ? null : found.getPlaybackState();
+        String before = title;
         cover = null;
-        title = artist = "";
+        title = artist = album = "";
+        duration = 0;
         MediaMetadata m = found == null ? null : found.getMetadata();
+        if (!title.equals(before)) words = null;
         if (m == null) return;
-        CharSequence name = m.getText(MediaMetadata.METADATA_KEY_TITLE);
-        CharSequence by = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
-        title = name == null ? "" : name.toString();
-        artist = by == null ? "" : by.toString();
+        title = string(m, MediaMetadata.METADATA_KEY_TITLE);
+        artist = string(m, MediaMetadata.METADATA_KEY_ARTIST);
+        album = string(m, MediaMetadata.METADATA_KEY_ALBUM);
+        duration = Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION));
         cover = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (cover == null) cover = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (cover == null) cover = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        if (!title.equals(before)) words = null;
+        // Lagu baru: perlihatkan sebentar walau tidak diminta terus memeluk kamera.
+        if (playing && !title.equals(before)) peekUntil = SystemClock.elapsedRealtime() + 5000;
     }
 
-    private void show() {
-        expanded = false;
-        Window made = new Window();
-        WindowManager.LayoutParams lp = service.params(-2, -2,
+    private static String string(MediaMetadata m, String key) {
+        CharSequence v = m.getText(key);
+        return v == null ? "" : v.toString();
+    }
+
+    // Dibaca oleh gambar kapsul dan isi kartu.
+
+    boolean playing() { return playing; }
+    MediaController player() { return player; }
+    Bitmap cover() { return cover; }
+    String title() { return title; }
+    String artist() { return artist; }
+    long duration() { return duration; }
+    int level() { return level; }
+
+    /** Posisi lagu sekarang dalam milidetik. */
+    long position() {
+        if (state == null) return 0;
+        long at = state.getPosition();
+        if (playing && state.getLastPositionUpdateTime() > 0) {
+            at += (long) ((SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime())
+                    * state.getPlaybackSpeed());
+        }
+        return Math.max(0, duration > 0 ? Math.min(duration, at) : at);
+    }
+
+    void seek(long millis) {
+        if (player == null) return;
+        player.getTransportControls().seekTo(millis);
+        soon();
+    }
+
+    /** Dipanggil tiap bingkai kartu musik, jadi hasilnya disimpan sebentar. */
+    List<Lyrics.Line> lyrics() {
+        long now = SystemClock.elapsedRealtime();
+        if (words == null || now - wordsAt > 500) {
+            wordsAt = now;
+            words = Lyrics.of(service, title, artist, album, duration);
+        }
+        return words;
+    }
+
+    /** Sisa waktu hitung mundur. */
+    String clock() {
+        return MusicFace.clock(Math.max(0, timerEnd - System.currentTimeMillis() + 999));
+    }
+
+    void openPlayer() {
+        if (player == null || player.getSessionActivity() == null) return;
+        if (Notes.send(service, player.getSessionActivity(), null)) closeCard();
+    }
+
+    void hideTimer() {
+        // Hanya menyembunyikan kapsul; pengatur waktunya ada di aplikasi Jam.
+        Prefs.of(service).edit().remove(TIMER_END).apply();
+        MusicListener.hideCountdown();
+        timerEnd = 0;
+        closeCard();
+    }
+
+    // Jendela dan kartu.
+
+    /** Letak kamera menurut sistem; bila tidak diketahui dianggap di tengah status bar. */
+    private CapsuleView.Camera camera(float unit, int offset) {
+        CapsuleView.Camera camera = new CapsuleView.Camera();
+        Display display = service.getSystemService(DisplayManager.class)
+                .getDisplay(Display.DEFAULT_DISPLAY);
+        DisplayMetrics screen = new DisplayMetrics();
+        display.getRealMetrics(screen);
+        int id = service.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        float bar = id > 0 ? service.getResources().getDimensionPixelSize(id)
+                : 28 * screen.density;
+        camera.bottom = bar / unit;
+        DisplayCutout cutout = display.getCutout();
+        Rect hole = cutout == null ? null : cutout.getBoundingRectTop();
+        // Lubang yang terlalu lebar bukan kamera di tengah; pakai perkiraan.
+        if (hole != null && !hole.isEmpty() && hole.width() < screen.widthPixels * 0.7f) {
+            camera.shift = (hole.exactCenterX() - screen.widthPixels / 2f) / unit;
+            camera.width = hole.width() / unit;
+            camera.bottom = hole.bottom / unit;
+        }
+        camera.bottom = Math.max(20, Math.min(70, camera.bottom - offset / unit));
+        camera.width = Math.max(30, Math.min(150, camera.width));
+        camera.hug = 170 + Prefs.of(service).getInt(WIDTH, 45) * 1.3f;
+        return camera;
+    }
+
+    private boolean add() {
+        DisplayMetrics screen = service.getResources().getDisplayMetrics();
+        float unit = Math.min(Math.min(screen.widthPixels, screen.heightPixels) / 390f,
+                screen.density * 1.15f);
+        int offset = Math.round(Prefs.of(service).getInt(TOP, 0) * screen.density);
+        Glass.load(service);
+        CapsuleView made = new CapsuleView(service, this, camera(unit, offset), unit);
+        params = service.params(made.hugWidth(), made.hugHeight(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.y = made.dp(Prefs.of(service).getInt(TOP, 2));
-        made.bind();
-        try { wm.addView(made, lp); }
-        catch (RuntimeException e) { return; }
-        window = made;
-        android.util.Log.i("ControlCenter", "kapsul tampil: " + kind);
-        View content = made.getChildAt(0);
-        content.setScaleX(0.25f);
-        content.setScaleY(0.6f);
-        content.setAlpha(0);
-        content.animate().scaleX(1).scaleY(1).alpha(1).setDuration(460)
-                .setInterpolator(new OvershootInterpolator(1.4f)).start();
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.y = offset;
+        try { wm.addView(made, params); }
+        catch (RuntimeException e) { return false; }
+        view = made;
+        return true;
     }
 
-    private void remove(boolean animated) {
-        Window old = window;
-        if (old == null) return;
-        window = null;
-        expanded = false;
-        handler.removeCallbacks(autoCollapse);
-        Runnable gone = () -> { if (old.isAttachedToWindow()) wm.removeView(old); };
-        View content = old.getChildAt(0);
-        if (!animated || content == null) { gone.run(); return; }
-        content.animate().scaleX(0.2f).scaleY(0.5f).alpha(0).setDuration(240)
-                .setInterpolator(new AccelerateInterpolator()).start();
-        handler.postDelayed(gone, 260);
+    private void size(int width, int height) {
+        if (view == null || params.width == width && params.height == height) return;
+        params.width = width;
+        params.height = height;
+        wm.updateViewLayout(view, params);
     }
 
-    private void expand(boolean open) {
-        handler.removeCallbacks(autoCollapse);
-        if (window == null || expanded == open) return;
-        expanded = open;
-        if (open) handler.postDelayed(autoCollapse, 7000);
-        else read();
-        if (kind == NONE) { remove(true); return; }
-        window.swap();
-    }
-
-    private static String recorded() {
-        long s = Math.max(0, (SystemClock.elapsedRealtime() - RecordService.since) / 1000);
-        return String.format("%d:%02d", s / 60, s % 60);
-    }
-
-    private static String clock(long millis) {
-        long s = Math.max(0, (millis + 999) / 1000);
-        return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-                : String.format("%d:%02d", s / 60, s % 60);
-    }
-
-    /** Jendela kapsul; isinya kapsul kecil atau kartu yang sudah membesar. */
-    private class Window extends FrameLayout {
-        private String built = "";
-        private TextView time;
-        private ImageView toggle;
-
-        Window() {
-            super(service);
-            Glass.load(service);
+    private void open(int kind, StatusBarNotification note) {
+        int shot = touchShot;
+        touchShot = -1;
+        if (view == null && !add()) return;
+        handler.removeCallbacks(autoClose);
+        releaseKeyboard();
+        pending = kind;
+        int mine = ++attempt;
+        CapsuleView target = view;
+        Runnable show = () -> {
+            if (view != target || mine != attempt || pending != kind) return;
+            pending = NONE;
+            Face face = kind == MUSIC ? new MusicFace(service, target.u, this)
+                    : kind == CHARGE ? new ChargeFace(service, target.u, this)
+                    : kind == NOTICE ? new NoticeFace(service, target.u, this, note)
+                    : new ActionFace(service, target.u, this, kind == RECORD);
+            size(service.getResources().getDisplayMetrics().widthPixels, target.cardHeight(kind));
+            target.open(kind, face);
+            schedule(kind);
+            Log.i("ControlCenter", "kartu kapsul: " + kind);
+        };
+        if (target.card() != NONE) {
+            // Kartu lama masih di layar, jadi memotret sekarang akan ikut memuatnya.
+            show.run();
+            return;
         }
-
-        void bind() {
-            String now = expanded + "|" + kind + "|" + title + "|" + artist + "|"
-                    + (cover != null) + "|" + (kind == CHARGE ? level : 0);
-            if (!now.equals(built)) {
-                built = now;
-                removeAllViews();
-                time = null;
-                toggle = null;
-                View content = expanded ? card() : new Capsule();
-                addView(content, expanded
-                        ? new LayoutParams(Math.min(getResources().getDisplayMetrics()
-                                .widthPixels - dp(20), dp(380)), -2)
-                        : new LayoutParams(dp(112), dp(30)));
-            }
-            if (time != null) {
-                time.setText(kind == RECORD ? recorded()
-                        : clock(timerEnd - System.currentTimeMillis()));
-            }
-            if (toggle != null) {
-                toggle.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
-            }
-            if (getChildCount() > 0) getChildAt(0).invalidate();
-        }
-
-        /** Ganti ukuran dengan gerakan membesar atau mengecil. */
-        void swap() {
-            built = "";
-            bind();
-            View content = getChildAt(0);
-            content.setAlpha(0.2f);
-            content.setScaleX(expanded ? 0.35f : 1.5f);
-            content.setScaleY(expanded ? 0.3f : 1.4f);
-            content.setPivotY(0);
-            content.post(() -> content.setPivotX(content.getWidth() / 2f));
-            content.animate().alpha(1).scaleX(1).scaleY(1).setDuration(420)
-                    .setInterpolator(new OvershootInterpolator(1.1f)).start();
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE && expanded) expand(false);
-            return super.onTouchEvent(e);
-        }
-
-        @Override public boolean dispatchTouchEvent(MotionEvent e) {
-            // Selama disentuh jangan mengecil sendiri.
-            if (expanded && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                handler.removeCallbacks(autoCollapse);
-                handler.postDelayed(autoCollapse, 7000);
-            }
-            return super.dispatchTouchEvent(e);
-        }
-
-        private View card() {
-            LinearLayout card = new LinearLayout(service);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(18), dp(16), dp(18), dp(14));
-            card.setBackground(new Glass(service, 34, BLACK));
-            card.setOnClickListener(v -> expand(false));
-            if (kind == MUSIC) music(card);
-            else if (kind == TIMER) timer(card);
-            else if (kind == RECORD) recording(card);
-            else charge(card);
-            return card;
-        }
-
-        private void music(LinearLayout card) {
-            LinearLayout head = row();
-            ImageView art = new ImageView(service);
-            if (cover != null) {
-                art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                art.setImageBitmap(cover);
-            } else {
-                art.setPadding(dp(14), dp(14), dp(14), dp(14));
-                art.setBackgroundColor(0x33FFFFFF);
-                art.setImageResource(R.drawable.ic_music);
-            }
-            art.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View v, android.graphics.Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
+        if (shot >= 0) {
+            // Layar sudah dipotret saat jari menyentuh; tunggu hasilnya saja, karena
+            // sistem menolak dua potret yang terlalu rapat.
+            long until = SystemClock.uptimeMillis() + 450;
+            handler.post(new Runnable() {
+                @Override public void run() {
+                    if (Frost.generation() != shot) Frost.enable(target);
+                    else if (SystemClock.uptimeMillis() < until) {
+                        handler.postDelayed(this, 30);
+                        return;
+                    }
+                    show.run();
                 }
             });
-            art.setClipToOutline(true);
-            art.setContentDescription("Buka aplikasi musik");
-            art.setOnClickListener(v -> open());
-            head.addView(art, new LinearLayout.LayoutParams(dp(58), dp(58)));
-            LinearLayout words = new LinearLayout(service);
-            words.setOrientation(LinearLayout.VERTICAL);
-            words.setPadding(dp(14), 0, 0, 0);
-            words.addView(line(title.isEmpty() ? "Sedang diputar" : title, 17, Color.WHITE, true));
-            if (!artist.isEmpty()) words.addView(line(artist, 13, 0xB3FFFFFF, false));
-            head.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-            card.addView(head);
-            LinearLayout buttons = row();
-            buttons.setPadding(0, dp(8), 0, 0);
-            control(buttons, R.drawable.ic_previous, "Sebelumnya", 13, t -> t.skipToPrevious());
-            toggle = control(buttons, R.drawable.ic_play, "Putar atau jeda", 9, t -> {
-                if (playing) t.pause(); else t.play();
-            });
-            control(buttons, R.drawable.ic_next, "Berikutnya", 13, t -> t.skipToNext());
-            card.addView(buttons);
+            return;
         }
+        // Kacanya memakai potret layar, sama seperti popup dan control center.
+        Frost.disable(target);
+        service.thaw();
+        int before = Frost.generation();
+        Frost.capture(service, () -> {
+            if (view != target || mine != attempt || pending != kind) return;
+            if (Frost.generation() != before) Frost.enable(target);
+            show.run();
+        });
+        handler.postDelayed(show, 500);
+    }
 
-        private ImageView control(LinearLayout row, int icon, String label, int inset,
-                java.util.function.Consumer<MediaController.TransportControls> action) {
-            ImageView b = new ImageView(service);
-            b.setImageResource(icon);
-            b.setContentDescription(label);
-            b.setPadding(dp(inset), dp(inset), dp(inset), dp(inset));
-            b.setOnClickListener(v -> {
-                if (player == null) return;
-                Haptic.click(service);
-                action.accept(player.getTransportControls());
-                postDelayed(Island.this::refresh, 250);
-            });
-            Motion.press(b);
-            row.addView(b, new LinearLayout.LayoutParams(0, dp(52), 1));
-            return b;
-        }
+    private void schedule(int kind) {
+        handler.removeCallbacks(autoClose);
+        handler.postDelayed(autoClose, kind == NOTICE ? 8000 : kind == CHARGE ? 4800
+                : kind == MUSIC ? 12000 : 7000);
+    }
 
-        private void open() {
-            if (player == null || player.getSessionActivity() == null) return;
-            try { player.getSessionActivity().send(); }
-            catch (Exception ignored) { }
-            expand(false);
-        }
-
-        private void timer(LinearLayout card) {
-            LinearLayout head = row();
-            head.addView(icon(R.drawable.ic_hourglass, AMBER), new LinearLayout.LayoutParams(
-                    dp(40), dp(40)));
-            TextView name = line("Hitung mundur", 15, 0xB3FFFFFF, false);
-            name.setPadding(dp(12), 0, 0, 0);
-            head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-            time = line("", 36, AMBER, false);
-            head.addView(time);
-            card.addView(head);
-            LinearLayout buttons = row();
-            buttons.setPadding(0, dp(12), 0, 0);
-            pill(buttons, "Buka jam", () -> {
-                try {
-                    service.startActivity(new Intent(AlarmClock.ACTION_SHOW_TIMERS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (Exception ignored) { }
-                expand(false);
-            });
-            pill(buttons, "Sembunyikan", () -> {
-                // Hanya menyembunyikan kapsul; pengatur waktunya ada di aplikasi Jam.
-                Prefs.of(service).edit().remove(TIMER_END).apply();
-                MusicListener.hideCountdown();
-                expanded = false;
+    void closeCard() {
+        handler.removeCallbacks(autoClose);
+        releaseKeyboard();
+        if (view == null) return;
+        if (pending != NONE) {
+            pending = NONE;
+            if (view.card() == NONE) {
                 refresh();
-            });
-            card.addView(buttons);
-        }
-
-        private void recording(LinearLayout card) {
-            LinearLayout head = row();
-            head.addView(icon(R.drawable.ic_record, RED), new LinearLayout.LayoutParams(
-                    dp(40), dp(40)));
-            TextView name = line("Merekam layar", 15, 0xB3FFFFFF, false);
-            name.setPadding(dp(12), 0, 0, 0);
-            head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-            time = line(recorded(), 32, RED, false);
-            head.addView(time);
-            card.addView(head);
-            LinearLayout buttons = row();
-            buttons.setPadding(0, dp(12), 0, 0);
-            pill(buttons, "Berhenti", () -> {
-                Haptic.click(service);
-                RecordService.stop();
-                expanded = false;
-                refresh();
-            });
-            card.addView(buttons);
-        }
-
-        private void charge(LinearLayout card) {
-            LinearLayout head = row();
-            head.addView(icon(R.drawable.ic_bolt, GREEN), new LinearLayout.LayoutParams(
-                    dp(40), dp(40)));
-            TextView name = line("Mengisi daya", 16, Color.WHITE, true);
-            name.setPadding(dp(12), 0, 0, 0);
-            head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-            head.addView(line(level + "%", 30, GREEN, false));
-            card.addView(head);
-        }
-
-        private void pill(LinearLayout row, String label, Runnable click) {
-            TextView t = line(label, 14, Color.WHITE, true);
-            t.setGravity(Gravity.CENTER);
-            t.setBackground(new Glass(service, 22, 0x1FFFFFFF));
-            t.setOnClickListener(v -> click.run());
-            Motion.press(t);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
-            p.setMargins(dp(4), 0, dp(4), 0);
-            row.addView(t, p);
-        }
-
-        private ImageView icon(int res, int color) {
-            ImageView v = new ImageView(service);
-            v.setImageResource(res);
-            v.setColorFilter(color);
-            v.setPadding(dp(7), dp(7), dp(7), dp(7));
-            return v;
-        }
-
-        private LinearLayout row() {
-            LinearLayout r = new LinearLayout(service);
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            return r;
-        }
-
-        private TextView line(String value, int size, int color, boolean bold) {
-            TextView t = new TextView(service);
-            t.setText(value);
-            t.setTextSize(size);
-            t.setTextColor(color);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-            return t;
-        }
-
-        int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    }
-
-    /** Bentuk kecil: gambar di kiri, keterangan hidup di kanan. */
-    private class Capsule extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        Capsule() {
-            super(service);
-            setContentDescription("Kapsul melayang");
-            setOnClickListener(v -> { Haptic.click(service); expand(true); });
-        }
-
-        @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            float d = getResources().getDisplayMetrics().density;
-            paint.setShader(null);
-            Glass.draw(c, paint, new RectF(0, 0, w, h), h / 2, d, BLACK);
-            float cy = h / 2, r = h / 2 - 5 * d, left = h / 2, right = w - 10 * d;
-            paint.setTypeface(Typeface.DEFAULT_BOLD);
-            paint.setTextSize(13 * d);
-            paint.setTextAlign(Paint.Align.RIGHT);
-            if (kind == MUSIC) {
-                if (cover != null) {
-                    BitmapShader shader = new BitmapShader(cover, Shader.TileMode.CLAMP,
-                            Shader.TileMode.CLAMP);
-                    float scale = 2 * r / Math.min(cover.getWidth(), cover.getHeight());
-                    Matrix m = new Matrix();
-                    m.setScale(scale, scale);
-                    m.postTranslate(left - cover.getWidth() * scale / 2,
-                            cy - cover.getHeight() * scale / 2);
-                    shader.setLocalMatrix(m);
-                    paint.setColor(0xFFFFFFFF);
-                    paint.setShader(shader);
-                    c.drawCircle(left, cy, r, paint);
-                    paint.setShader(null);
-                } else {
-                    symbol(c, R.drawable.ic_music, left, cy, r, Color.WHITE);
-                }
-                // Batang suara yang naik turun.
-                paint.setColor(GREEN);
-                double t = SystemClock.uptimeMillis() / 130.0;
-                for (int i = 0; i < 4; i++) {
-                    float tall = playing
-                            ? (float) (0.35 + 0.65 * Math.abs(Math.sin(t * (0.5 + i * 0.17) + i)))
-                            : 0.25f;
-                    float x = right - (3 - i) * 5 * d - 3 * d, half = tall * r;
-                    c.drawRoundRect(x, cy - half, x + 3 * d, cy + half, 2 * d, 2 * d, paint);
-                }
-                if (playing) postInvalidateDelayed(90);
-            } else if (kind == RECORD) {
-                // Titik merah berdenyut dan lama rekaman.
-                float pulse = 0.75f + 0.25f
-                        * (float) Math.sin(SystemClock.uptimeMillis() / 260.0);
-                paint.setColor(RED);
-                c.drawCircle(left, cy, r * 0.55f * pulse, paint);
-                c.drawText(recorded(), right, cy - (paint.ascent() + paint.descent()) / 2, paint);
-                postInvalidateDelayed(60);
-            } else {
-                boolean timer = kind == TIMER;
-                int color = timer ? AMBER : GREEN;
-                symbol(c, timer ? R.drawable.ic_hourglass : R.drawable.ic_bolt, left, cy, r, color);
-                paint.setColor(color);
-                String value = timer ? clock(timerEnd - System.currentTimeMillis()) : level + "%";
-                c.drawText(value, right, cy - (paint.ascent() + paint.descent()) / 2, paint);
+                return;
             }
         }
+        CapsuleView target = view;
+        int kind = target.card();
+        if (kind == NONE) return;
+        target.close(() -> {
+            if (view != target) return;
+            Frost.disable(target);
+            size(target.hugWidth(), target.hugHeight());
+            if (kind == CHARGE && SystemClock.elapsedRealtime() < chargeUntil + 3000) {
+                // Bentuk akhirnya sama dengan bentuk kecil, jadi disambung tanpa gerak.
+                chargeUntil = SystemClock.elapsedRealtime() + 3000;
+                target.hug(CHARGE, false);
+            }
+            update();
+            // Tidak ada yang perlu ditampilkan lagi.
+            if (view == target && target.hug() == NONE && target.card() == NONE
+                    && pending == NONE) remove();
+        });
+    }
 
-        private void symbol(Canvas c, int res, float x, float y, float r, int color) {
-            Drawable icon = getContext().getDrawable(res).mutate();
-            int half = Math.round(r * 0.8f);
-            icon.setBounds(Math.round(x) - half, Math.round(y) - half,
-                    Math.round(x) + half, Math.round(y) + half);
-            icon.setTint(color);
-            icon.draw(c);
+    /** Sentuhan di luar kartu. Notifikasi dibiarkan agar tidak hilang tanpa sengaja. */
+    void outside() {
+        int open = view == null ? NONE : view.card();
+        if (open != NONE && open != NOTICE) closeCard();
+    }
+
+    /** Selama disentuh kartunya jangan menutup sendiri. */
+    void touched(int action) {
+        if (view == null || view.card() == NONE) return;
+        if (action == MotionEvent.ACTION_DOWN) {
+            touching = true;
+            handler.removeCallbacks(autoClose);
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (touching && !typing) schedule(view.card());
+            touching = false;
         }
+    }
+
+    /**
+     * Kapsul kecil: ketuk untuk membesarkan, tarik ke bawah untuk membuka panel seperti di
+     * status bar.
+     */
+    void hugTouch(CapsuleView target, MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            downX = e.getRawX();
+            downY = e.getRawY();
+            int width = service.getResources().getDisplayMetrics().widthPixels;
+            touchShot = Frost.generation();
+            swipe = service.swipe(downX < width / 2f);
+            if (swipe == null) touchShot = -1;
+            dragging = swipe != null;
+        }
+        if (swipe != null) swipe.onTouch(target, e);
+        if (a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL) return;
+        dragging = false;
+        swipe = null;
+        float slop = 14 * service.getResources().getDisplayMetrics().density;
+        if (a == MotionEvent.ACTION_UP && !service.busy()
+                && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) < slop) {
+            int kind = target.hug();
+            if (kind == IDLE) kind = player != null ? MUSIC : NONE;
+            if (kind != NONE) {
+                Haptic.click(service);
+                open(kind, null);
+                return;
+            }
+        }
+        touchShot = -1;
+        refresh();
+    }
+
+    /** Kolom balasan disentuh: jendela boleh menerima keyboard. */
+    void keyboard() {
+        if (view == null || typing) return;
+        typing = true;
+        handler.removeCallbacks(autoClose);
+        handler.postDelayed(autoClose, 60000);
+        params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        wm.updateViewLayout(view, params);
+    }
+
+    private void releaseKeyboard() {
+        if (!typing) return;
+        typing = false;
+        if (view == null) return;
+        service.getSystemService(InputMethodManager.class)
+                .hideSoftInputFromWindow(view.getWindowToken(), 0);
+        params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        wm.updateViewLayout(view, params);
+    }
+
+    /** Layar di belakang berganti atau akan dipotret lagi: kartu memakai isian biasa. */
+    void thaw() {
+        if (view != null && !typing && Frost.enabled(view)) Frost.disable(view);
+    }
+
+    private void remove() {
+        handler.removeCallbacks(autoClose);
+        releaseKeyboard();
+        pending = NONE;
+        dragging = false;
+        swipe = null;
+        CapsuleView old = view;
+        view = null;
+        if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
     }
 }
