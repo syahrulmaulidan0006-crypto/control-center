@@ -1,7 +1,7 @@
 name: Uji emulator
 on:
   push:
-    branches: [uji]
+    branches: [uji, 'uji-*']
 jobs:
   uji:
     runs-on: ubuntu-latest

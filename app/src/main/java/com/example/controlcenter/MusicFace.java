@@ -271,14 +271,20 @@ class MusicFace extends Face {
                         : total > 0 ? total : lines.get(i).at + 5;
                 float sung = Water.clamp((now - lines.get(i).at)
                         / Math.max(0.5f, end - lines.get(i).at - 0.3f));
-                paint.setColor(0xFFFFFFFF);
-                paint.setShader(new LinearGradient(x, 0, x + wide, 0,
-                        new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x73FFFFFF, 0x73FFFFFF},
-                        new float[]{0, Water.clamp(sung - 0.04f),
-                                Math.max(Water.clamp(sung - 0.04f), Water.clamp(sung + 0.04f)),
-                                1}, Shader.TileMode.CLAMP));
+                paint.setColor(0x73FFFFFF);
+                paint.setShadowLayer(5, 0, 1, 0x66000000);
                 c.drawText(shown, x, middle + size * 0.35f, paint);
-                paint.setShader(null);
+                paint.clearShadowLayer();
+                // Isian putih dengan ujung lembut. Gradasi pada tulisan sengaja tidak
+                // dipakai: pengolah grafis tertentu berhenti bekerja karenanya.
+                float edge = x + wide * sung;
+                for (int step = 0; step < 4; step++) {
+                    c.save();
+                    c.clipRect(x - 2, middle - 18, edge + (step - 2) * 4, middle + 18);
+                    paint.setColor(step == 0 ? 0xFFFFFFFF : 0x55FFFFFF);
+                    c.drawText(shown, x, middle + size * 0.35f, paint);
+                    c.restore();
+                }
             } else {
                 paint.setColor(Theme.alpha(0xFFFFFFFF, Math.round(140 * fade)));
                 paint.setShadowLayer(5, 0, 1, Theme.alpha(0xFF000000, Math.round(110 * fade)));
