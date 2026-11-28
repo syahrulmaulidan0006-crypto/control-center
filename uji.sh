@@ -46,12 +46,9 @@ for S in window_animation_scale transition_animation_scale animator_duration_sca
 lepas; kirim --ei gaya 0; atur notifyMode 0
 
 hidup() { echo "HIDUP $1: $(timeout 20 adb shell echo ya 2>&1)"; }
-tanda lirik-bawaan
-dinding; lagu Yellow Coldplay 269 40; sleep 2; tap $KAPSUL; sleep 3.5; hidup buka; besar lirik1; sleep 5; besar lirik2; hidup diam
-rekam recgerak 5; cetak recgerak; hidup rekam
-tap $LUAR; sleep 2; rekam recbuka 5; tap $KAPSUL; sleep 4; cetak recbuka; hidup rekambuka; tap $LUAR; sleep 2
-dinding; kirim --ei notif 1; sleep 3.2; besar notif; hidup notif; sleep 7
-atur capStyle 1; atur capBack 1; dinding; tap $KAPSUL; sleep 3.5; besar musik11; hidup gaya; tap $LUAR; sleep 2; atur capStyle 0; atur capBack 0
+hidup() { echo "HIDUP $1: $(timeout 20 adb shell echo ya 2>&1)"; }
+dinding; lagu Yellow Coldplay 269 40; sleep 2; tap $KAPSUL; sleep 1; hidup s1; sleep 3; hidup s4; sleep 6; hidup s10; besar lirik1; tap $LUAR; sleep 2
+dinding; kirim --ei notif 1; sleep 4; hidup notif; besar notif
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
 echo "=== CRASH ==="
