@@ -235,6 +235,10 @@ class ChargeView extends View {
             paint.setColor(0xFFFFFFFF);
             paint.setShader(shader);
             c.drawRoundRect(box, radius, radius, paint);
+            // Sedikit digelapkan agar angka putih tetap terbaca di layar terang.
+            paint.setShader(null);
+            paint.setColor(0x380A1024);
+            c.drawRoundRect(box, radius, radius, paint);
         } else {
             paint.setShader(null);
             paint.setColor(0xB3141C34);
