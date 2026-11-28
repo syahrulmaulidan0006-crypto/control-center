@@ -128,14 +128,11 @@ class ChargeView extends View {
             c.restore();
         }
         // Tepi layar bercahaya hijau.
-        float spread = 34 + 14 * (float) Math.sin(t * 3);
-        paint.setStyle(Paint.Style.STROKE);
-        for (int i = 1; i <= 6; i++) {
-            paint.setStrokeWidth(spread * i / 3f);
-            paint.setColor(Theme.alpha(0xFF50F0AA, Math.round(24 * here)));
-            c.drawRoundRect(0, 0, wide, tall, 38, 38, paint);
-        }
-        paint.setStyle(Paint.Style.FILL);
+        float spread = 46 + 16 * (float) Math.sin(t * 3);
+        edge(c, 0, 0, 0, spread, 0, 0, wide, spread, here);
+        edge(c, 0, tall, 0, tall - spread, 0, tall - spread, wide, tall, here);
+        edge(c, 0, 0, spread, 0, 0, 0, spread, tall, here);
+        edge(c, wide, 0, wide - spread, 0, wide - spread, 0, wide, tall, here);
 
         clock(c, cx, mix(40, 92, smooth(0.6f, 1.5f, t)) * tall / 844,
                 smooth(0.6f, 1.3f, t) * (1 - gone));
@@ -168,6 +165,18 @@ class ChargeView extends View {
             c.drawRect(0, 0, wide, tall, paint);
             paint.setShader(null);
         }
+    }
+
+    /** Pita cahaya di satu tepi: terang di (x1,y1), habis di (x2,y2). */
+    private void edge(Canvas c, float x1, float y1, float x2, float y2, float left, float top,
+            float right, float bottom, float alpha) {
+        paint.setColor(0xFFFFFFFF);
+        paint.setShader(new LinearGradient(x1, y1, x2, y2, new int[]{
+                Theme.alpha(0xFF50F0AA, Math.round(120 * alpha)),
+                Theme.alpha(0xFF50F0AA, Math.round(36 * alpha)), 0x0050F0AA},
+                new float[]{0, 0.4f, 1}, Shader.TileMode.CLAMP));
+        c.drawRect(left, top, right, bottom, paint);
+        paint.setShader(null);
     }
 
     private void glow(Canvas c, float x, float y, float r, float alpha) {

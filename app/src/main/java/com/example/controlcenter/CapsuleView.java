@@ -627,6 +627,8 @@ class CapsuleView extends FrameLayout {
             downX = e.getX();
             downY = e.getY();
         }
+        // Selagi kartunya menutup, tombol di dalamnya tidak lagi menerima sentuhan.
+        if (closeAt != 0 && card != Island.NONE) return true;
         return card != Island.NONE && e.getActionMasked() == MotionEvent.ACTION_MOVE
                 && downY - e.getY() > slop * 3 && downY - e.getY() > Math.abs(e.getX() - downX);
     }

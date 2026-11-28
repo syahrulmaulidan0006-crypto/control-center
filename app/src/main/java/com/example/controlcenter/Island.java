@@ -450,7 +450,7 @@ class Island {
     private void schedule(int kind) {
         handler.removeCallbacks(autoClose);
         handler.postDelayed(autoClose, kind == NOTICE ? 8000 : kind == CHARGE ? 4800
-                : kind == MUSIC ? 12000 : 7000);
+                : kind == MUSIC ? 20000 : 7000);
     }
 
     void closeCard() {
@@ -496,7 +496,12 @@ class Island {
             touching = true;
             handler.removeCallbacks(autoClose);
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (touching && !typing) schedule(view.card());
+            if (typing) {
+                // Dibiarkan terbuka semenit sejak sentuhan terakhir.
+                handler.postDelayed(autoClose, 60000);
+            } else if (touching) {
+                schedule(view.card());
+            }
             touching = false;
         }
     }

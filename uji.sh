@@ -65,14 +65,13 @@ dinding; rekam rechug 4; kirim --es judul Yellow --es penyanyi Coldplay --ei pan
 sleep 3; besar hugmusik
 rekam recbuka 4; tap $KAPSUL; sleep 0.25; shot buka1; cetak recbuka; sleep 2; besar kartumusik
 sleep 4; besar kartumusik2
-tap 540 775; sleep 1; besar jeda
-tap 540 775; sleep 1
-tap 760 584; sleep 1.2; besar geser
-tap 789 775; sleep 0.8; tap 291 775; sleep 0.8
+tap 540 1600; sleep 2; tap $KAPSUL; sleep 2.5; tap 540 775; sleep 1; besar jeda
+tap 540 775; sleep 1; tap 760 584; sleep 1.2; besar geser
+tap 540 1600; sleep 2; tap $KAPSUL; sleep 2.5; tap 789 775; sleep 0.8; tap 291 775; sleep 0.8; tap 233 338; sleep 1
 rekam rectutup 4; tap 540 1600; cetak rectutup; besar tutup1
 # Geser ke atas juga menutup; kartu menutup sendiri bila didiamkan.
-tap $KAPSUL; sleep 2; adb shell input swipe 540 500 540 150 200; sleep 2; shot geseratas
-tap $KAPSUL; sleep 15; shot tutupsendiri
+tap $KAPSUL; sleep 2.5; adb shell input swipe 540 600 540 150 200; sleep 2; shot geseratas
+tap $KAPSUL; sleep 24; shot tutupsendiri
 saklar lyrics false; tap $KAPSUL; sleep 2.5; besar tanpalirik; tap 540 1600; sleep 2; saklar lyrics true
 # Tarik ke bawah dari kapsul membuka panel.
 adb shell input swipe 700 45 700 900 350; sleep 2; shot tarikkanan; tutup; sleep 1
@@ -84,6 +83,8 @@ tanda balas
 kirim --ei notif 2; sleep 3; tap 540 487; sleep 1.5; besar ketik; adb shell input text Oke%ssiap; sleep 1; besar ketik2
 # Keyboard menggeser layar atau tidak, tombol kirim ada di keyboard.
 adb shell input keyevent KEYCODE_ENTER; sleep 3; besar terkirim
+tanda balas-tombol
+kirim --ei notif 30; sleep 3; tap 540 487; sleep 1.5; adb shell input text Dua; sleep 0.5; tap 914 487; tap 914 487; sleep 2.5
 tanda dibaca
 kirim --ei notif 3; sleep 3; tap 166 487; sleep 2.5; shot dibaca
 tanda ketuk-kartu
@@ -151,11 +152,12 @@ kirim --es judul Lagu --es penyanyi Uji
 for i in 1 2 3 4 5 6; do tap $KAPSUL; sleep 0.15; tap 540 1700; sleep 0.1; kirim --ei notif $((20+i)); tap $KAPSUL; adb shell input swipe 700 45 700 900 100; adb shell input keyevent KEYCODE_BACK; lepas; atur chargeShow $((i%3)); colok; sleep 0.4; adb shell dumpsys battery unplug; done
 sleep 12; shot acak; adb shell dumpsys battery reset; kirim --ei henti 0
 tanda setelan
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; shot app1; tap 405 2150; sleep 1.5; besar app2
+adb shell dumpsys battery unplug; adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; shot app1; tap 422 2015; sleep 1.5; besar app2
 adb shell input swipe 540 1700 540 500 400; sleep 1; besar app3
 adb shell input swipe 540 1700 540 500 400; sleep 1; besar app4
 adb shell input swipe 540 1700 540 500 400; sleep 1; besar app5
-tap 675 2150; sleep 1.5; besar app6
+tap 664 2015; sleep 1.5; besar app6
+tap 905 2015; sleep 1.5; besar app7
 adb shell input keyevent KEYCODE_HOME
 adb root >/dev/null; adb wait-for-device; sleep 3
 DEV=/dev/input/event1

@@ -125,7 +125,7 @@ public class OverlayService extends AccessibilityService {
         };
         // Layar dipotret dulu agar latarnya bisa diburamkan.
         Frost.capture(this, open);
-        keys.postDelayed(open, 450);
+        keys.postDelayed(open, 900);
     }
 
     private void addCharging(boolean fresh, boolean thenCapsule) {

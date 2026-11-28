@@ -24,7 +24,7 @@ class NoticeFace extends Face {
     private final Island island;
     private final StatusBarNotification note;
     private final LinearLayout head, actions;
-    private final TextView body;
+    private boolean sent;
 
     NoticeFace(Context context, float unit, Island island, StatusBarNotification note) {
         super(context, unit);
@@ -68,7 +68,7 @@ class NoticeFace extends Face {
         age.setPadding(px(8), 0, 0, 0);
         first.addView(age);
         words.addView(first);
-        body = text(Notes.body(context, note), 15, 0xFFFFFFFF, false);
+        TextView body = text(Notes.body(context, note), 15, 0xFFFFFFFF, false);
         body.setSingleLine(false);
         body.setMaxLines(2);
         body.setEllipsize(TextUtils.TruncateAt.END);
@@ -92,7 +92,9 @@ class NoticeFace extends Face {
         actions.addView(read, new LinearLayout.LayoutParams(px(48), px(48)));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, px(48), 1);
         p.leftMargin = px(10);
-        actions.addView(Notes.replyAction(note) != null ? reply() : opener(), p);
+        boolean answer = Notes.replyAction(note) != null
+                && !Prefs.is(context, "hideContent", false);
+        actions.addView(answer ? reply() : opener(), p);
         place(actions, 22, 104, 318, 50);
         time(0, -1);
     }
@@ -135,15 +137,24 @@ class NoticeFace extends Face {
         field.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         Runnable send = () -> {
             String message = field.getText().toString().trim();
+            // Satu balasan saja walau tombol kirim diketuk berkali-kali.
+            if (sent) return;
             if (message.isEmpty()) {
                 field.requestFocus();
                 return;
             }
             Haptic.click(getContext());
-            if (Notes.reply(getContext(), Notes.replyAction(note), message)) island.closeCard();
+            sent = Notes.reply(getContext(), Notes.replyAction(note), message);
+            if (sent) island.closeCard();
             else field.setError("Gagal terkirim");
         };
-        field.setOnEditorActionListener((v, id, event) -> { send.run(); return true; });
+        field.setOnEditorActionListener((v, id, event) -> {
+            // Tombol Enter fisik memanggil ini saat ditekan dan saat dilepas.
+            if (event == null || event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                send.run();
+            }
+            return true;
+        });
         // Keyboard baru boleh muncul setelah kolomnya disentuh.
         field.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
