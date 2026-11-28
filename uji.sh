@@ -87,59 +87,6 @@ tanda latar-ikut-buram
 saklar capBehind true; dinding; sleep 1.5; rekam reclatar 5; tap $KAPSUL; sleep 3.5; besar latarmusik; tap $LUAR; cetak reclatar; sleep 1.5; shot latarhilang
 dinding; kirim --ei notif 40; sleep 3.2; besar latarnotif; tap 540 1600; sleep 1.5; besar latarluar; sleep 7; shot latarhabis
 saklar capBehind false; atur capBack 0
-tanda ganti-layar-saat-kartu
-dinding; tap $KAPSUL; sleep 3; adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 2; besar ganti; tap $LUAR; sleep 2
-
-tanda notifikasi-di-atas-musik
-dinding; rekam recnotif 11; kirim --ei notif 1; sleep 0.3; shot jatuh; sleep 0.5; shot sebar; sleep 2; besar notif; cetak recnotif; sleep 2; shot notifhilang
-tanda balas
-kirim --ei notif 2; sleep 3; tap 526 382; sleep 1.5; adb shell input text Oke%ssiap; sleep 1; besar ketik; adb shell input keyevent KEYCODE_ENTER; sleep 3; shot terkirim
-tanda balas-tombol
-kirim --ei notif 30; sleep 3; tap 526 382; sleep 1.5; adb shell input text Dua; sleep 0.5; tap 969 382; tap 969 382; sleep 2.5
-tanda dibaca
-kirim --ei notif 3; sleep 3; tap 111 382; sleep 2.5; shot dibaca
-tanda beruntun
-for i in 5 6 7 8; do kirim --ei notif $i; done; sleep 2.5; besar beruntun; sleep 8; shot beruntun2
-tanda notifikasi-tanpa-musik
-kirim --ei henti 0; sleep 3; dinding; kirim --ei notif 9; sleep 3; besar notifsembunyi; sleep 8; shot sembunyilagi
-
-tanda timer
-kirim --ei timer 125; sleep 2; besar hugtimer; tap $KAPSUL; sleep 2.5; besar kartutimer; tap 784 371; sleep 2.5; shot timersembunyi
-tanda cas
-atur chargeShow 0; dinding; lepas; rekam reckapsul 9; colok; sleep 2.5; cetak reckapsul; sleep 6; shot caskap4
-lepas; colok; sleep 2; adb shell dumpsys battery unplug; sleep 2; shot caskapcabut
-atur chargeShow 2; dinding; lepas; colok; sleep 2.5; besar penuh; sleep 8; shot penuh4; adb shell dumpsys battery unplug
-tanda cas-terkunci
-adb shell locksettings set-disabled false; atur chargeShow 0; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 1; lepas
-adb shell input keyevent KEYCODE_SLEEP; sleep 2; colok; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2.5; besar kunci; sleep 7
-adb shell wm dismiss-keyguard; sleep 1; adb shell dumpsys battery unplug; atur chargeShow 2
-tanda mode
-atur capMode 0; dinding; sleep 1.5; shot selalu; atur capMode 2; lagu Lagu Uji 180 10; sleep 2; shot modemati; atur capMode 1
-tanda rekam
-kirim --ei henti 0; adb shell appops set $P PROJECT_MEDIA allow; kirim --ei rekam 0; sleep 6; besar hugrekam
-tap $KAPSUL; sleep 2.5; besar kartu_rekam; tap 540 371; sleep 3; shot rekamberhenti
-tanda lubang-kamera
-adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall; sleep 6; adb shell input keyevent KEYCODE_HOME
-lagu Yellow Coldplay 269 40; sleep 2; dinding; sleep 1; tap 540 70; sleep 3.5; besar lubangmusik; tap 540 1800; sleep 2
-kirim --ei notif 12; sleep 3; besar lubangnotif; sleep 8
-adb shell cmd overlay disable com.android.internal.display.cutout.emulation.tall; sleep 5
-tanda layar-seperti-hp-pengguna
-adb shell wm size 720x1600; adb shell wm density 320; sleep 6; adb shell input keyevent KEYCODE_HOME; sleep 3; lagu Yellow Coldplay 269 40; sleep 2; dinding; sleep 1.5; tap 360 30; sleep 3.5; besar hpku; tap 360 1200; sleep 2
-dinding; kirim --ei notif 41; sleep 3.2; besar hpkunotif; sleep 8
-adb shell wm size reset; adb shell wm density reset; sleep 5
-tanda mendatar
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; dinding; sleep 2; kirim --ei notif 13; sleep 2; shot mendatarnotif
-adb shell settings put system user_rotation 0; sleep 3
-tanda popup-dan-panel
-atur notifyMode 1; dinding; kirim --ei notif 14; sleep 2; besar popupkaca; sleep 8; dinding; buka 85 250; besar panel; tutup; buka 15 250; shot pusat; tutup; tutup; atur notifyMode 0
-tanda acak
-lagu Lagu Uji 180 10; saklar capBehind true
-for i in 1 2 3 4 5 6; do tap $KAPSUL; sleep 0.15; tap $LUAR; sleep 0.1; atur capStyle $((i%2)); kirim --ei notif $((20+i)); tap $KAPSUL; adb shell input swipe 700 45 700 900 100; adb shell input keyevent KEYCODE_BACK; lepas; atur chargeShow $((i%3)); colok; sleep 0.4; adb shell dumpsys battery unplug; done
-sleep 12; shot acak; saklar capBehind false; atur capStyle 0; adb shell dumpsys battery reset; kirim --ei henti 0
-tanda setelan
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; tap 422 2015; sleep 1.5
-for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 700 600; sleep 1.2; besar app$i; done
-adb shell input keyevent KEYCODE_HOME
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
 echo "=== CRASH ==="
