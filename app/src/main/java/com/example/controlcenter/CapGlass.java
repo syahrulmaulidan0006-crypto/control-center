@@ -70,7 +70,7 @@ final class CapGlass {
             paint.setShader(shader);
             c.drawRoundRect(r, radius, radius, paint);
             // Liquid glass membiaskan gambar di pinggirnya seperti lensa.
-            if (liquid) Frost.lens(c, r, radius, u, paint);
+            
             paint.setShader(null);
             if (liquid) {
                 fill(c, r, radius, blurred ? 0x520E0E22 : 0x290E0E22);
