@@ -17,6 +17,10 @@ public class ShellService extends IShell.Stub {
             case "headsup":
                 return exec("settings", "put", "global", "heads_up_notifications_enabled",
                         on ? "1" : "0");
+            case "record_consent":
+                // Izin merekam layar tanpa jendela persetujuan, hanya untuk aplikasi ini.
+                return exec("appops", "set", "com.example.controlcenter", "PROJECT_MEDIA",
+                        on ? "allow" : "default");
             case "wifi": return exec("svc", "wifi", word);
             case "data": return exec("svc", "data", word);
             case "nfc": return exec("svc", "nfc", word);

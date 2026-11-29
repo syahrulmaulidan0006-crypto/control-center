@@ -123,6 +123,16 @@ class TileView extends View {
             case TIMER:
                 c.rotate(180 * ease, cx, cy);
                 break;
+            case BLUETOOTH:
+                // Berputar seperti keping lalu diam kembali.
+                c.scale((float) Math.cos(Math.PI * 2 * ease), 1 + 0.18f * wave, cx, cy);
+                break;
+            case HOTSPOT:
+                c.scale(1 + 0.22f * wave, 1 + 0.22f * wave, cx, cy);
+                break;
+            case BATTERY:
+                c.translate((float) Math.sin(t * Math.PI * 4) * r * 0.1f * left, 0);
+                break;
             case TORCH:
                 c.scale(1 + 0.25f * wave, 1 + 0.25f * wave, cx, cy);
                 return t < 0.5f && (int) (t * 12) % 2 == 0 ? 0.3f : 1;
@@ -178,11 +188,39 @@ class TileView extends View {
         icon.setBounds(Math.round(cx) - half, Math.round(cy) - half,
                 Math.round(cx) + half, Math.round(cy) + half);
         icon.setTint(fill > 0.5f ? onAccent : 0xFFFFFFFF);
+        ripples(c, cx, cy, r, d);
         c.save();
         float alpha = pose(c, cx, cy, r);
         icon.setAlpha(Math.round(255 * alpha));
         icon.draw(c);
+        if (item == Item.BATTERY && t < 1) {
+            // Isi baterai pada ikon naik lalu turun lagi (satuan gambar 24x24).
+            float unit = half / 12f, wave = (float) Math.sin(Math.PI * t);
+            float x = cx - half, y = cy - half;
+            paint.setColor(fill > 0.5f ? onAccent : 0xFFFFFFFF);
+            c.drawRect(x + 9.2f * unit, y + 10.3f * unit, x + (9.7f + 6.3f * wave) * unit,
+                    y + 13.7f * unit, paint);
+        }
         c.restore();
+    }
+
+    /** Cincin pancaran untuk tombol nirkabel dan daya saat disentuh atau berubah. */
+    private void ripples(Canvas c, float cx, float cy, float r, float d) {
+        if (t >= 1 || (item != Item.AIRPLANE && item != Item.BLUETOOTH
+                && item != Item.HOTSPOT && item != Item.BATTERY)) {
+            return;
+        }
+        int ink = item == Item.AIRPLANE ? 0xFFFF9F0A : item == Item.BLUETOOTH ? 0xFF7DB7FF
+                : item == Item.HOTSPOT ? 0xFF5CF29A : 0xFFFFD60A;
+        paint.setStyle(Paint.Style.STROKE);
+        for (int i = 0; i < 2; i++) {
+            float p = t * 1.35f - i * 0.35f;
+            if (p <= 0 || p >= 1) continue;
+            paint.setStrokeWidth(d * (0.6f + 2.2f * (1 - p)));
+            paint.setColor(Theme.alpha(ink, Math.round(230 * (1 - p))));
+            c.drawCircle(cx, cy, r * (0.35f + 0.63f * p), paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Nama (paling banyak dua baris) dan keadaan, dipusatkan pada tinggi middle. */
@@ -193,7 +231,7 @@ class TileView extends View {
         // Huruf sistem yang sangat besar dibatasi agar tetap muat di dalam tombol.
         sp = Math.min(sp, getResources().getDisplayMetrics().density * 1.15f);
         StaticLayout name = block(item.label, 13 * sp, 0xFFFFFFFF, true, 2, width, align);
-        StaticLayout state = item.leaves() ? null
+        StaticLayout state = !item.stateful() ? null
                 : block(on ? "Aktif" : "Mati", 11 * sp, 0xB3FFFFFF, false, 1, width, align);
         float total = name.getHeight() + (state == null ? 0 : state.getHeight());
         c.save();

@@ -33,6 +33,15 @@ public class TestMusic extends BroadcastReceiver {
             }
             return;
         }
+        if (intent.hasExtra("daftar")) {
+            // Meniru pengaturan tombol dari versi lama, tanpa hotspot.
+            context.getSharedPreferences("cc", Context.MODE_MULTI_PROCESS).edit()
+                    .putString("tiles", intent.getStringExtra("daftar"))
+                    .remove("tilesHotspot").commit();
+            context.sendBroadcast(new Intent(OverlayService.REFRESH)
+                    .setPackage(context.getPackageName()));
+            return;
+        }
         if (intent.hasExtra("henti")) {
             if (session != null) session.release();
             session = null;

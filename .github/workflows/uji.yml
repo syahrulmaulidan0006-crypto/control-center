@@ -4,6 +4,10 @@ on:
     branches: [uji, 'uji-*']
 jobs:
   uji:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 34]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -17,13 +21,17 @@ jobs:
           cp uji/TestMusic.java uji/TestWall.java app/src/main/java/com/example/controlcenter/
           sed -i 's#</application>#<receiver android:name=".TestMusic" android:exported="true" /><activity android:name=".TestWall" android:exported="true" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" /></application>#' app/src/main/AndroidManifest.xml
       - run: gradle assembleDebug
+      - name: Unduh Shizuku untuk uji
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk
       - name: Izinkan KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel_4
           script: bash uji.sh

@@ -161,8 +161,7 @@ class Panel extends Sheet {
         }
         for (int i = 0; i < states.size(); i++) {
             Item item = stateItems.get(i);
-            states.get(i).setText(item == Item.HOTSPOT ? "Pengaturan"
-                    : controls.isOn(item) ? "Aktif" : "Mati");
+            states.get(i).setText(controls.isOn(item) ? "Aktif" : "Mati");
         }
     }
 
