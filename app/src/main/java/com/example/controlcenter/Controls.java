@@ -70,6 +70,7 @@ class Controls {
                         .getSystemService(WifiManager.class).isWifiEnabled();
                 case DATA: return service.getSystemService(TelephonyManager.class).isDataEnabled();
                 case BLUETOOTH: return global("bluetooth_on") == 1;
+                case HOTSPOT: return Radios.hotspot(service);
                 case LOCATION:
                     return service.getSystemService(LocationManager.class).isLocationEnabled();
                 case ROTATION: return system(Settings.System.ACCELEROMETER_ROTATION, 1) == 0;

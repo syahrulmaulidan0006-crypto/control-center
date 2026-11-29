@@ -74,6 +74,9 @@ enum Item {
         }
     }
 
+    /** Punya keadaan menyala atau mati yang bisa ditampilkan. */
+    boolean stateful() { return !leaves() || this == HOTSPOT || this == BATTERY; }
+
     /** Boleh dipasang dan disingkirkan; empat tombol koneksi tetap di kotaknya. */
     boolean movable() { return ordinal() > BLUETOOTH.ordinal(); }
 
@@ -91,7 +94,13 @@ enum Item {
 
     static java.util.List<Item> standard() {
         java.util.List<Item> list = new java.util.ArrayList<>();
-        for (int i = ROTATION.ordinal(); i <= POWER.ordinal(); i++) list.add(values()[i]);
+        for (int i = ROTATION.ordinal(); i <= VIBRATE.ordinal(); i++) list.add(values()[i]);
+        // Hotspot dan penghemat baterai di baris teratas agar langsung terlihat.
+        list.add(HOTSPOT);
+        list.add(BATTERY);
+        for (int i = CALCULATOR.ordinal(); i <= POWER.ordinal(); i++) {
+            if (values()[i] != BATTERY) list.add(values()[i]);
+        }
         return list;
     }
 
@@ -106,12 +115,18 @@ enum Item {
                 }
             }
         }
+        // Pengaturan lama belum punya tombol hotspot: ditambahkan sekali saja.
+        if (!Prefs.is(c, "tilesHotspot", false)) {
+            if (!list.contains(HOTSPOT)) list.add(Math.min(4, list.size()), HOTSPOT);
+            save(c, list);
+        }
         return list;
     }
 
     static void save(android.content.Context c, java.util.List<Item> list) {
         StringBuilder out = new StringBuilder();
         for (Item item : list) out.append(item.name()).append(',');
-        Prefs.of(c).edit().putString("tiles", out.toString()).apply();
+        Prefs.of(c).edit().putString("tiles", out.toString())
+                .putBoolean("tilesHotspot", true).apply();
     }
 }

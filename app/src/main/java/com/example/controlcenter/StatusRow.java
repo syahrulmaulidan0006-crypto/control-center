@@ -1,5 +1,6 @@
 package com.example.controlcenter;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -13,42 +14,134 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
+import android.os.Build;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 
-/** Baris status: sinyal, operator, Wi-Fi, jenis internet, dan baterai. */
+/**
+ * Baris status: sinyal, operator, Wi-Fi, jenis internet, baterai, serta lencana
+ * mode pesawat, Bluetooth, hotspot, dan hemat baterai yang muncul dengan gerakan.
+ */
 class StatusRow extends View {
+    private static final int ORANGE = 0xFFFF9F0A, BLUE = 0xFF2F8CFF, GREEN = 0xFF30D158,
+            YELLOW = 0xFFFFD60A, RED = 0xFFFF5C5C, CHARGE = 0xFF37D98A;
+
+    /** Satu tanda yang muncul dan hilang dengan pegas. */
+    private static final class Mark {
+        boolean want;
+        float value, speed;
+        /** Saat mulai muncul, untuk gerakan khasnya. */
+        long since;
+        /** Jeda pertama agar tanda datang berurutan ketika panel dibuka. */
+        long after;
+
+        boolean step(float seconds, long now) {
+            float goal = want && now >= after ? 1 : 0;
+            if (goal == 1 && since == 0) since = now;
+            if (goal == 0 && value < 0.02f) since = 0;
+            for (float left = seconds; left > 0; left -= 0.008f) {
+                float h = Math.min(left, 0.008f);
+                speed += ((goal - value) * 300 - speed * 24) * h;
+                value += speed * h;
+            }
+            if (Math.abs(goal - value) < 0.002f && Math.abs(speed) < 0.02f) {
+                value = goal;
+                speed = 0;
+                return want && now < after;
+            }
+            return true;
+        }
+
+        /** Kepekatan dan lebar: 0 sampai 1, tanpa pantulan. */
+        float shown() { return Math.max(0, Math.min(1, value)); }
+
+        /** Kemajuan gerakan khas, 0 sampai 1. */
+        float intro(long now, int millis) {
+            return since == 0 ? 0 : Math.min(1, (now - since) / (float) millis);
+        }
+    }
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
-    private String carrier = "", network = "";
-    private int signal, wifi = -1, battery;
-    private boolean charging, airplane, locked, located;
-    private float fill;
+    private String carrier = "", oldCarrier = "", network = "";
+    private int signal, wifi = 2, battery, color;
+    private boolean charging, connected;
+    private float fill, carrierTurn = 1;
+    private long drawn;
+    private final Mark airplane = new Mark(), bluetooth = new Mark(), hotspot = new Mark(),
+            rotation = new Mark(), location = new Mark(), saver = new Mark(),
+            wireless = new Mark(), internet = new Mark(), linked = new Mark();
+    private final Mark[] marks = {airplane, bluetooth, hotspot, rotation, location, saver,
+            wireless, internet, linked};
+    private boolean wantRotation, wantLocation, wantInternet;
+    private String logged = "";
+    private boolean listening;
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             read();
-            postDelayed(this, 2000);
+            postDelayed(this, 700);
         }
+    };
+
+    /** Perubahan dari sistem langsung ditampilkan, tanpa menunggu putaran berikutnya. */
+    private final BroadcastReceiver changes = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { read(); }
     };
 
     StatusRow(Context context) {
         super(context);
         d = context.getResources().getDisplayMetrics().density;
         read();
+        fill = battery;
+        carrierTurn = 1;
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        long now = SystemClock.uptimeMillis();
+        Mark[] order = {airplane, hotspot, bluetooth, rotation, location, saver};
+        for (Mark m : marks) { m.value = 0; m.speed = 0; m.since = 0; m.after = now; }
+        for (int i = 0; i < order.length; i++) order[i].after = now + 160 + i * 70;
+        drawn = now;
+        IntentFilter f = new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+        f.addAction("android.bluetooth.adapter.action.STATE_CHANGED");
+        f.addAction("android.bluetooth.adapter.action.CONNECTION_STATE_CHANGED");
+        f.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        f.addAction(Intent.ACTION_BATTERY_CHANGED);
+        f.addAction(Radios.AP_CHANGED);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                getContext().registerReceiver(changes, f, Context.RECEIVER_EXPORTED);
+            } else {
+                getContext().registerReceiver(changes, f);
+            }
+            listening = true;
+        } catch (RuntimeException e) {
+            Log.w("ControlCenter", "baris status tidak bisa mendengarkan", e);
+        }
         post(poll);
     }
 
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(poll);
+        if (listening) {
+            listening = false;
+            getContext().unregisterReceiver(changes);
+        }
         super.onDetachedFromWindow();
+    }
+
+    private int global(String key) {
+        return Settings.Global.getInt(getContext().getContentResolver(), key, 0);
     }
 
     private void read() {
@@ -61,40 +154,71 @@ class StatusRow extends View {
                         / Math.max(1, b.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
                 charging = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
             }
-            airplane = Settings.Global.getInt(c.getContentResolver(),
-                    Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
-            locked = Settings.System.getInt(c.getContentResolver(),
+            airplane.want = global(Settings.Global.AIRPLANE_MODE_ON) == 1;
+            bluetooth.want = global("bluetooth_on") == 1;
+            connected = bluetooth.want && Radios.bluetoothConnected(c);
+            linked.want = connected;
+            hotspot.want = Radios.hotspot(c);
+            saver.want = c.getSystemService(PowerManager.class).isPowerSaveMode();
+            wantRotation = Settings.System.getInt(c.getContentResolver(),
                     Settings.System.ACCELEROMETER_ROTATION, 1) == 0;
-            located = c.getSystemService(LocationManager.class).isLocationEnabled();
+            wantLocation = c.getSystemService(LocationManager.class).isLocationEnabled();
             TelephonyManager phone = c.getSystemService(TelephonyManager.class);
             // Pada HP dua SIM, tampilkan SIM yang dipakai untuk data.
             int sim = SubscriptionManager.getDefaultDataSubscriptionId();
             if (sim != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                 phone = phone.createForSubscriptionId(sim);
             }
-            carrier = airplane ? "Mode pesawat" : operator(phone);
+            String name = airplane.want ? "Mode pesawat" : operator(phone);
+            if (!name.equals(carrier)) {
+                oldCarrier = carrier;
+                carrier = name;
+                carrierTurn = 0;
+            }
             SignalStrength s = phone.getSignalStrength();
-            signal = airplane || s == null ? 0 : s.getLevel();
+            signal = airplane.want || s == null ? 0 : s.getLevel();
             ConnectivityManager net = c.getSystemService(ConnectivityManager.class);
             NetworkCapabilities caps = net.getNetworkCapabilities(net.getActiveNetwork());
-            wifi = -1;
-            network = "Tanpa internet";
+            boolean onWifi = false;
+            String kind = "Tanpa internet";
             if (caps != null) {
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    @SuppressWarnings("deprecation")
                     int rssi = c.getApplicationContext().getSystemService(WifiManager.class)
                             .getConnectionInfo().getRssi();
-                    wifi = WifiManager.calculateSignalLevel(rssi, 3);
-                    network = "";
+                    @SuppressWarnings("deprecation")
+                    int level = WifiManager.calculateSignalLevel(rssi, 3);
+                    wifi = level;
+                    onWifi = true;
+                    kind = "";
                 } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-                    network = "Data";
+                    kind = "Data";
                 } else {
-                    network = "Internet";
+                    kind = "Internet";
                 }
                 if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                    network = "Tanpa internet";
+                    kind = "Tanpa internet";
                 }
             }
-        } catch (Exception ignored) { }
+            wireless.want = onWifi;
+            // Saat mode pesawat, tulisan "Tanpa internet" tidak perlu diulang.
+            wantInternet = !kind.isEmpty() && !airplane.want;
+            if (!kind.isEmpty()) network = kind;
+        } catch (Exception e) {
+            Log.w("ControlCenter", "baris status gagal dibaca", e);
+        }
+        String now = "pesawat " + airplane.want + " bluetooth " + bluetooth.want
+                + " hotspot " + hotspot.want + " hemat " + saver.want;
+        if (!now.equals(logged)) {
+            logged = now;
+            Log.i("ControlCenter", "status: " + now);
+        }
+        setContentDescription(carrier + " " + network + ", baterai " + battery + "%"
+                + (charging ? ", mengisi daya" : "")
+                + (airplane.want ? ", mode pesawat" : "")
+                + (bluetooth.want ? ", Bluetooth menyala" : "")
+                + (hotspot.want ? ", hotspot menyala" : "")
+                + (saver.want ? ", penghemat baterai" : ""));
         invalidate();
     }
 
@@ -106,85 +230,290 @@ class StatusRow extends View {
                 ? "Tanpa SIM" : "Seluler";
     }
 
-    private float symbol(Canvas c, int res, float right, float size) {
-        Drawable icon = getContext().getDrawable(res).mutate();
-        float mid = getHeight() / 2f;
-        icon.setBounds((int) (right - size), (int) (mid - size / 2), (int) right,
-                (int) (mid + size / 2));
-        icon.draw(c);
-        return right - size - 6 * d;
+    private static int mix(int from, int to, float amount) {
+        int out = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int a = (from >>> shift) & 0xFF, b = (to >>> shift) & 0xFF;
+            out |= Math.round(a + (b - a) * amount) << shift;
+        }
+        return out;
     }
 
-    @Override protected void onDraw(Canvas c) {
-        float h = getHeight(), mid = h / 2;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextSize(13 * d);
-        paint.setFakeBoldText(true);
-        paint.setShadowLayer(3 * d, 0, d, 0x99000000);
-        float baseline = mid - (paint.ascent() + paint.descent()) / 2;
+    private void icon(Canvas c, int res, float cx, float cy, float size, float alpha) {
+        Drawable icon = getContext().getDrawable(res).mutate();
+        icon.setBounds(Math.round(cx - size / 2), Math.round(cy - size / 2),
+                Math.round(cx + size / 2), Math.round(cy + size / 2));
+        icon.setAlpha(Math.round(255 * Math.max(0, Math.min(1, alpha))));
+        icon.draw(c);
+    }
 
-        // Kiri: batang sinyal, operator, Wi-Fi.
-        float x = 4 * d;
-        for (int i = 0; i < 4; i++) {
-            paint.setColor(i < signal ? 0xFFFFFFFF : 0x59FFFFFF);
-            float top = mid + 6 * d - (4 + i * 2.7f) * d;
-            c.drawRoundRect(x, top, x + 3 * d, mid + 6 * d, d, d, paint);
-            x += 4.5f * d;
-        }
-        x += 5 * d;
+    private void text(Canvas c, String value, float x, float y, int ink, float alpha) {
+        if (alpha <= 0.01f) return;
+        paint.setColor(ink);
+        paint.setAlpha(Math.round(255 * Math.min(1, alpha)));
+        paint.setShadowLayer(3 * d, 0, d, Math.round(0x99 * Math.min(1, alpha)) << 24);
+        c.drawText(value, x, y, paint);
+        paint.clearShadowLayer();
+    }
+
+    /** Lingkaran berwarna dengan kilau tipis, tempat ikon putih berada. */
+    private void disc(Canvas c, float cx, float cy, float radius, int ink, float alpha) {
+        paint.setColor(ink);
+        paint.setAlpha(Math.round(255 * alpha));
+        paint.setShadowLayer(3 * d, 0, d, Math.round(0x70 * alpha) << 24);
+        c.drawCircle(cx, cy, radius, paint);
+        paint.clearShadowLayer();
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(0.8f * d);
         paint.setColor(0xFFFFFFFF);
-        String name = carrier.length() > 16 ? carrier.substring(0, 15) + "." : carrier;
-        c.drawText(name, x, baseline, paint);
-        x += paint.measureText(name) + 7 * d;
-        if (wifi >= 0) {
-            int res = wifi == 0 ? R.drawable.ic_wifi1 : wifi == 1 ? R.drawable.ic_wifi2
-                    : R.drawable.ic_wifi;
-            Drawable icon = getContext().getDrawable(res);
-            icon.setBounds((int) x, (int) (mid - 8 * d), (int) (x + 16 * d),
-                    (int) (mid + 8 * d));
-            icon.draw(c);
-            x += 22 * d;
-        }
-        if (!network.isEmpty()) c.drawText(network, x, baseline, paint);
+        paint.setAlpha(Math.round(110 * alpha));
+        RectF edge = new RectF(cx - radius + 0.8f * d, cy - radius + 0.8f * d,
+                cx + radius - 0.8f * d, cy + radius - 0.8f * d);
+        c.drawArc(edge, 200, 140, false, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
 
-        // Isi baterai bergerak halus menuju nilai sebenarnya.
-        fill += (battery - fill) * 0.12f;
-        if (Math.abs(battery - fill) > 0.5f) postInvalidateOnAnimation();
-        else fill = battery;
-        // Kanan: lokasi, kunci rotasi, persentase, dan baterai berbentuk pil.
-        float right = getWidth() - 2 * d;
+    /** Cincin yang melebar lalu memudar. */
+    private void ring(Canvas c, float cx, float cy, float from, float to, float t, int ink,
+            float alpha) {
+        if (t <= 0 || t >= 1) return;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.4f * d * (1 - t) + 0.4f * d);
+        paint.setColor(ink);
+        paint.setAlpha(Math.round(220 * (1 - t) * alpha));
+        c.drawCircle(cx, cy, from + (to - from) * (1 - (1 - t) * (1 - t)), paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void plane(Canvas c, float cx, float cy, long now) {
+        float a = airplane.shown(), t = airplane.intro(now, 620);
+        float far = (1 - t) * (1 - t) * (1 - t);
+        c.save();
+        c.scale(airplane.value, airplane.value, cx, cy);
+        disc(c, cx, cy, 8.5f * d, ORANGE, a);
+        c.restore();
+        ring(c, cx, cy, 8 * d, 12 * d, t, ORANGE, a);
+        // Pesawat meluncur masuk dari kiri bawah dengan jejak tipis.
+        float px = cx - 11 * d * far, py = cy + 8 * d * far;
+        if (t < 1) {
+            paint.setColor(0xFFFFFFFF);
+            paint.setStrokeWidth(1.2f * d);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setAlpha(Math.round(170 * (1 - t) * a));
+            c.drawLine(px - 9 * d * (1 - t), py + 6.5f * d * (1 - t), px - 2 * d,
+                    py + 1.5f * d, paint);
+        }
+        c.save();
+        c.rotate(45 + 40 * far, px, py);
+        icon(c, R.drawable.ic_airplane, px, py, 12 * d, a);
+        c.restore();
+    }
+
+    private void badge(Canvas c, Mark m, float cx, float cy, long now) {
+        float a = m.shown();
+        if (a <= 0.01f) return;
+        float t = m.intro(now, 700);
+        if (m == hotspot) {
+            // Gelombang pancaran terus berulang selama hotspot menyala.
+            float wave = (now % 1800) / 1800f;
+            ring(c, cx, cy, 8.5f * d, 12 * d, wave, GREEN, a);
+            ring(c, cx, cy, 8.5f * d, 12 * d, (wave + 0.5f) % 1, GREEN, a * 0.7f);
+        } else {
+            ring(c, cx, cy, 8 * d, 12 * d, t, BLUE, a);
+            ring(c, cx, cy, 8 * d, 12 * d, t * 1.4f - 0.4f, BLUE, a);
+        }
+        c.save();
+        c.scale(m.value, m.value, cx, cy);
+        if (m == bluetooth) c.rotate(-120 * (1 - t) * (1 - t), cx, cy);
+        disc(c, cx, cy, 8.5f * d, m == hotspot ? GREEN : BLUE, a);
+        float dots = m == bluetooth ? linked.shown() : 0;
+        icon(c, m == hotspot ? R.drawable.ic_hotspot : R.drawable.ic_bluetooth, cx, cy,
+                (12 - 2 * dots) * d, a);
+        if (dots > 0.01f) {
+            // Dua titik: ada perangkat yang tersambung.
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(Math.round(255 * dots * a));
+            c.drawCircle(cx - 5.6f * d, cy, 1.1f * d * linked.value, paint);
+            c.drawCircle(cx + 5.6f * d, cy, 1.1f * d * linked.value, paint);
+        }
+        c.restore();
+    }
+
+    private void battery(Canvas c, float right, float mid, long now) {
         paint.setColor(0x80FFFFFF);
         c.drawRoundRect(right - 2 * d, mid - 2.5f * d, right, mid + 2.5f * d, d, d, paint);
         RectF body = new RectF(right - 30 * d, mid - 7 * d, right - 3 * d, mid + 7 * d);
         paint.setColor(0x59FFFFFF);
         c.drawRoundRect(body, 4.5f * d, 4.5f * d, paint);
-        int color = charging ? 0xFF37D98A : battery <= 20 ? 0xFFFF5C5C : 0xFFFFFFFF;
         paint.setColor(color);
         c.save();
         c.clipRect(body.left, body.top, body.left + body.width() * fill / 100f, body.bottom);
         c.drawRoundRect(body, 4.5f * d, 4.5f * d, paint);
         c.restore();
+        // Kilau menyapu sekali ketika penghemat baterai mulai menyala.
+        float sweep = saver.intro(now, 750);
+        if (saver.want && sweep > 0 && sweep < 1) {
+            c.save();
+            c.clipRect(body.left + d, body.top, body.right - d, body.bottom);
+            float x = body.left - 10 * d + (body.width() + 20 * d) * sweep;
+            paint.setColor(0xCCFFFFFF);
+            c.rotate(20, x, mid);
+            c.drawRect(x - 2.5f * d, mid - 14 * d, x + 2.5f * d, mid + 14 * d, paint);
+            c.restore();
+        }
+        float cx = body.centerX();
         if (charging) {
             Path bolt = new Path();
-            float bx = body.centerX(), u = d;
-            bolt.moveTo(bx + 1.5f * u, mid - 6 * u);
-            bolt.lineTo(bx - 4 * u, mid + u);
-            bolt.lineTo(bx - 0.5f * u, mid + u);
-            bolt.lineTo(bx - 1.5f * u, mid + 6 * u);
-            bolt.lineTo(bx + 4 * u, mid - u);
-            bolt.lineTo(bx + 0.5f * u, mid - u);
+            bolt.moveTo(cx + 1.5f * d, mid - 6 * d);
+            bolt.lineTo(cx - 4 * d, mid + d);
+            bolt.lineTo(cx - 0.5f * d, mid + d);
+            bolt.lineTo(cx - 1.5f * d, mid + 6 * d);
+            bolt.lineTo(cx + 4 * d, mid - d);
+            bolt.lineTo(cx + 0.5f * d, mid - d);
             bolt.close();
             paint.setColor(0xFF10261B);
             c.drawPath(bolt, paint);
+        } else if (saver.shown() > 0.01f) {
+            // Daun kecil tumbuh di dalam baterai.
+            c.save();
+            c.scale(saver.value, saver.value, cx, mid);
+            c.rotate(-60 * (1 - saver.intro(now, 600)), cx, mid);
+            Path leaf = new Path();
+            leaf.moveTo(cx - 4.5f * d, mid + 4 * d);
+            leaf.cubicTo(cx - 5 * d, mid - 3 * d, cx - d, mid - 5 * d, cx + 5 * d,
+                    mid - 4.5f * d);
+            leaf.cubicTo(cx + 5 * d, mid + 2 * d, cx + d, mid + 5 * d, cx - 4.5f * d,
+                    mid + 4 * d);
+            leaf.close();
+            paint.setColor(0xFF3D3100);
+            paint.setAlpha(Math.round(255 * saver.shown()));
+            c.drawPath(leaf, paint);
+            paint.setColor(YELLOW);
+            paint.setAlpha(Math.round(255 * saver.shown()));
+            paint.setStrokeWidth(0.9f * d);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(cx - 4 * d, mid + 3.6f * d, cx + 2 * d, mid - 2 * d, paint);
+            c.restore();
         }
-        paint.setColor(0xFFFFFFFF);
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float h = getHeight(), mid = h / 2, width = getWidth();
+        long now = SystemClock.uptimeMillis();
+        float seconds = Math.min(0.05f, Math.max(0, (now - drawn) / 1000f));
+        drawn = now;
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setTextSize(13 * d);
+        paint.setFakeBoldText(true);
+        float baseline = mid - (paint.ascent() + paint.descent()) / 2;
         String level = battery + "%";
-        float text = body.left - 6 * d - paint.measureText(level);
-        c.drawText(level, text, baseline, paint);
-        float next = text - 7 * d;
-        if (locked) next = symbol(c, R.drawable.ic_rotation, next, 15 * d);
-        if (located) symbol(c, R.drawable.ic_arrow, next, 12 * d);
-        setContentDescription(name + " " + network + ", baterai " + level
-                + (charging ? ", mengisi daya" : ""));
+
+        // Ruang yang terbatas: tulisan internet mengalah dulu, lalu ikon lokasi.
+        float rightNeed = 33 * d + 6 * d + paint.measureText(level) + 7 * d
+                + (bluetooth.want ? 22 * d : 0) + (hotspot.want ? 22 * d : 0)
+                + (wantRotation ? 21 * d : 0);
+        float leftNeed = 27 * d + paint.measureText(carrier)
+                + (wireless.want ? 29 * d : 7 * d);
+        float spare = width - rightNeed - leftNeed - 6 * d;
+        location.want = wantLocation && spare >= 18 * d;
+        if (location.want) spare -= 18 * d;
+        internet.want = wantInternet && spare >= paint.measureText(network);
+        rotation.want = wantRotation;
+
+        boolean moving = false;
+        for (Mark m : marks) moving |= m.step(seconds, now);
+
+        // Kanan: dari baterai ke kiri.
+        int goal = saver.want ? YELLOW : charging ? CHARGE : battery <= 20 ? RED : 0xFFFFFFFF;
+        if (color == 0) color = 0xFFFFFFFF;
+        if (color != goal) {
+            int next = mix(color, goal, Math.min(1, seconds * 9));
+            color = next == color ? goal : next;
+            moving = true;
+        }
+        fill += (battery - fill) * Math.min(1, seconds * 7);
+        if (Math.abs(battery - fill) > 0.5f) moving = true;
+        else fill = battery;
+        float right = width - 2 * d;
+        battery(c, right, mid, now);
+        float x = right - 36 * d - paint.measureText(level);
+        text(c, level, x, baseline, saver.want ? color : 0xFFFFFFFF, 1);
+        x -= 7 * d;
+        for (Mark m : new Mark[]{hotspot, bluetooth}) {
+            float a = m.shown();
+            badge(c, m, x - 8.5f * d, mid, now);
+            x -= 22 * d * a;
+        }
+        if (rotation.shown() > 0.01f) {
+            float cx = x - 7.5f * d;
+            c.save();
+            c.rotate(-180 * (1 - rotation.intro(now, 520)), cx, mid);
+            icon(c, R.drawable.ic_rotation, cx, mid,
+                    15 * d * Math.max(0, rotation.value), rotation.shown());
+            c.restore();
+        }
+        x -= 21 * d * rotation.shown();
+        if (location.shown() > 0.01f) {
+            float drop = (1 - location.intro(now, 480));
+            icon(c, R.drawable.ic_arrow, x - 6 * d, mid - 7 * d * drop * drop,
+                    12 * d * Math.max(0, location.value), location.shown());
+        }
+        x -= 18 * d * location.shown();
+        float limit = x;
+
+        // Kiri: sinyal berganti menjadi pesawat saat mode pesawat.
+        float flying = airplane.shown();
+        for (int i = 0; i < 4; i++) {
+            paint.setColor(i < signal ? 0xFFFFFFFF : 0x59FFFFFF);
+            paint.setAlpha(Math.round(paint.getAlpha() * (1 - flying)));
+            float left = 4 * d + i * 4.5f * d;
+            float tall = (4 + i * 2.7f) * d * (1 - flying);
+            c.drawRoundRect(left, mid + 6 * d - tall, left + 3 * d, mid + 6 * d, d, d, paint);
+        }
+        if (flying > 0.01f) plane(c, 12.5f * d, mid, now);
+        x = 27 * d;
+        carrierTurn = Math.min(1, carrierTurn + seconds * 3.2f);
+        if (carrierTurn < 1) moving = true;
+        float room = Math.max(0, limit - x - (wireless.want ? 24 * d : 0));
+        TextPaint measure = new TextPaint(paint);
+        String name = TextUtils.ellipsize(carrier, measure, room,
+                TextUtils.TruncateAt.END).toString();
+        float ease = 1 - (1 - carrierTurn) * (1 - carrierTurn);
+        c.save();
+        c.clipRect(x - 3 * d, 0, width, h);
+        if (carrierTurn < 1 && !oldCarrier.isEmpty()) {
+            text(c, TextUtils.ellipsize(oldCarrier, measure, room, TextUtils.TruncateAt.END)
+                    .toString(), x, baseline - 13 * d * ease, 0xFFFFFFFF, 1 - 1.8f * ease);
+        }
+        // Nama lama pudar lebih dulu supaya dua tulisan tidak bertumpuk.
+        text(c, name, x, baseline + 13 * d * (1 - ease), 0xFFFFFFFF, (ease - 0.25f) / 0.75f);
+        c.restore();
+        float before = TextUtils.isEmpty(oldCarrier) ? 0 : paint.measureText(oldCarrier);
+        float after = paint.measureText(name);
+        x += (carrierTurn < 1 ? before + (after - before) * ease : after) + 7 * d;
+        float online = wireless.shown();
+        if (online > 0.01f) {
+            int res = wifi == 0 ? R.drawable.ic_wifi1 : wifi == 1 ? R.drawable.ic_wifi2
+                    : R.drawable.ic_wifi;
+            icon(c, res, x + 8 * d, mid, 16 * d * Math.max(0, wireless.value), online);
+            x += 22 * d * online;
+        }
+        float words = internet.shown();
+        if (words > 0.01f && x + paint.measureText(network) <= limit + 2 * d) {
+            text(c, network, x + 6 * d * (1 - words), baseline, 0xFFFFFFFF, words);
+        }
+
+        if (moving) postInvalidateOnAnimation();
+        else if (hotspot.want) postInvalidateDelayed(32);
+        else {
+            // Gerakan khas masih berjalan sesaat setelah pegasnya diam.
+            for (Mark m : marks) {
+                if (m.since != 0 && now - m.since < 800) {
+                    postInvalidateOnAnimation();
+                    break;
+                }
+            }
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.example.controlcenter;
 import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -20,6 +21,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -355,6 +357,16 @@ public class MainActivity extends Activity {
         note("Popup bawaan bisa terlihat sekejap, dan notifikasinya hilang dari panel "
                 + "bawaan. Salinannya ada di pusat notifikasi kita.");
 
+        title("Rekam layar", 18);
+        boolean silent = recordsSilently();
+        button(silent ? "Tampilkan lagi jendela izin rekam (Shizuku)"
+                : "Hilangkan jendela izin saat merekam (Shizuku)", () -> recordConsent(!silent));
+        note(silent ? "Jendela \"Mulai merekam\" sudah dihilangkan. Aplikasi ini bisa mulai "
+                + "merekam layar tanpa bertanya lagi."
+                : "Cukup sekali, dengan Shizuku aktif. Setelahnya aplikasi ini bisa mulai "
+                + "merekam layar tanpa bertanya, dan bisa dikembalikan kapan saja. Perlu "
+                + "diulang bila aplikasi dihapus. Sebagian HP mengabaikannya.");
+
         title("Mode koneksi", 18);
         boolean b = Prefs.is(this, "modeB", false);
         button((b ? "" : "Dipakai: ") + "Mode A, membuka menu sistem", () -> mode(false));
@@ -535,6 +547,34 @@ public class MainActivity extends Activity {
         }
         Shell.run(this, shell -> shell.toggle("headsup", on), ok -> {
             if (!ok) Toast.makeText(this, "Tidak didukung di HP ini", Toast.LENGTH_SHORT).show();
+            root.postDelayed(this::build, 400);
+        });
+    }
+
+    private boolean recordsSilently() {
+        try {
+            return getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(
+                    "android:project_media", android.os.Process.myUid(), getPackageName())
+                    == AppOpsManager.MODE_ALLOWED;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void recordConsent(boolean silent) {
+        if (!Shell.ready()) {
+            Toast.makeText(this, "Jalankan dan izinkan Shizuku dahulu", Toast.LENGTH_LONG).show();
+            try {
+                if (Shizuku.pingBinder()) Shizuku.requestPermission(2);
+            } catch (Throwable ignored) { }
+            return;
+        }
+        Shell.run(this, shell -> shell.toggle("record_consent", silent), ok -> {
+            boolean worked = ok && recordsSilently() == silent;
+            Log.i("ControlCenter", "izin rekam diam " + silent + ": " + worked);
+            if (!worked) {
+                Toast.makeText(this, "Tidak didukung di HP ini", Toast.LENGTH_LONG).show();
+            }
             root.postDelayed(this::build, 400);
         });
     }
