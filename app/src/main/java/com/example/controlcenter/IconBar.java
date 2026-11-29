@@ -1,6 +1,7 @@
 package com.example.controlcenter;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -54,6 +55,20 @@ class IconBar {
     /** Izin menulis pengaturan sistem, diberikan sekali lewat Shizuku. */
     static boolean permitted(Context c) {
         return c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == 0;
+    }
+
+    /**
+     * Izin "tampil di atas aplikasi lain". Dibaca langsung dari AppOps karena
+     * Settings.canDrawOverlays sering terlambat berubah.
+     */
+    static boolean overlayAllowed(Context c) {
+        try {
+            int mode = c.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, android.os.Process.myUid(),
+                    c.getPackageName());
+            if (mode != AppOpsManager.MODE_DEFAULT) return mode == AppOpsManager.MODE_ALLOWED;
+        } catch (RuntimeException ignored) { }
+        return Settings.canDrawOverlays(c);
     }
 
     /** Meminta Shizuku memberi izin itu; hasilnya diperiksa ulang. */
@@ -222,7 +237,7 @@ class IconBar {
      */
     @SuppressWarnings("deprecation")
     private void addProbe(BarView target, Display display) {
-        if (!Settings.canDrawOverlays(service)) return;
+        if (!overlayAllowed(service)) return;
         int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
         try {
             Context context = Build.VERSION.SDK_INT >= 30

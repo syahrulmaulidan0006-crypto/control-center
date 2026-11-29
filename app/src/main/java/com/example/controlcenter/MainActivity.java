@@ -764,11 +764,11 @@ public class MainActivity extends Activity {
                 : "Belum diizinkan", secure ? GOOD : BAD, () -> { });
         row("Rekam layar tanpa jendela izin", silent ? "Sudah diizinkan" : "Belum diizinkan",
                 silent ? GOOD : BAD, () -> { });
-        boolean over = Settings.canDrawOverlays(this);
+        boolean over = IconBar.overlayAllowed(this);
         row("Ikon sembunyi saat layar penuh", over ? "Sudah diizinkan"
                 : "Belum: hanya sembunyi saat layar mendatar. Ketuk untuk mengizinkan sendiri",
                 over ? GOOD : BAD, () -> {
-                    if (!Settings.canDrawOverlays(this)) {
+                    if (!IconBar.overlayAllowed(this)) {
                         open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
                     }
                 });
@@ -808,7 +808,7 @@ public class MainActivity extends Activity {
         boolean icons = IconBar.restoreNative(this);
         Log.i("ControlCenter", "kembalikan semua: ikon " + icons);
         if (!icons) toast("Ikon bawaan belum kembali. Izinkan lewat Shizuku lalu coba lagi.");
-        if (!recordsSilently() && !Settings.canDrawOverlays(this)) {
+        if (!recordsSilently() && !IconBar.overlayAllowed(this)) {
             if (icons) toast("Sudah dikembalikan");
         } else if (shizuku()) {
             Shell.run(this, shell -> {
