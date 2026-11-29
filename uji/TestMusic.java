@@ -21,6 +21,10 @@ public class TestMusic extends BroadcastReceiver {
                             + intent.getIntExtra("timer", 0) * 1000L).commit();
             return;
         }
+        if (intent.hasExtra("setop")) {
+            RecordService.stop();
+            return;
+        }
         if (intent.hasExtra("rekam")) {
             RecordActivity.open(context.getApplicationContext(), intent.getIntExtra("rekam", 0));
             return;

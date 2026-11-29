@@ -484,9 +484,10 @@ class StatusRow extends View {
         c.clipRect(x - 3 * d, 0, width, h);
         if (carrierTurn < 1 && !oldCarrier.isEmpty()) {
             text(c, TextUtils.ellipsize(oldCarrier, measure, room, TextUtils.TruncateAt.END)
-                    .toString(), x, baseline - 13 * d * ease, 0xFFFFFFFF, 1 - ease);
+                    .toString(), x, baseline - 13 * d * ease, 0xFFFFFFFF, 1 - 1.8f * ease);
         }
-        text(c, name, x, baseline + 13 * d * (1 - ease), 0xFFFFFFFF, ease);
+        // Nama lama pudar lebih dulu supaya dua tulisan tidak bertumpuk.
+        text(c, name, x, baseline + 13 * d * (1 - ease), 0xFFFFFFFF, (ease - 0.25f) / 0.75f);
         c.restore();
         float before = TextUtils.isEmpty(oldCarrier) ? 0 : paint.measureText(oldCarrier);
         float after = paint.measureText(name);

@@ -55,57 +55,22 @@ potong() {
   adb exec-out screencap -p > $1.png; convert $1.png -crop 1080x150+0+80 -resize 720x -quality 80 $1.jpg
   echo "GAMBAR-$1-AWAL"; base64 -w 200 $1.jpg; echo "GAMBAR-$1-AKHIR"
 }
-baris() {
+waktu() {
   wait $REK; adb pull /sdcard/$1.mp4 . >/dev/null
-  ffmpeg -v error -i $1.mp4 -vf "fps=14,trim=start=$2:duration=2.15,crop=540:75:0:40,tile=2x15:padding=3:color=red" -frames:v 1 $1.png
-  convert $1.png -quality 65 $1.jpg
+  ffmpeg -v error -i $1.mp4 -vf "fps=8,crop=540:75:0:40,drawtext=text='%{pts}':x=180:y=55:fontsize=16:fontcolor=yellow:box=1:boxcolor=black,tile=2x24:padding=3:color=red" -frames:v 1 $1.png
+  convert $1.png -quality 60 $1.jpg
   echo "GAMBAR-$1-AWAL"; base64 -w 200 $1.jpg; echo "GAMBAR-$1-AKHIR"
 }
-panel() { dinding; buka 85 250; }
-semua() { # enable|disable
-  [ $1 = enable ] && n=1 || n=0
-  adb shell cmd connectivity airplane-mode $1; sleep 3
-  adb shell svc bluetooth $1; adb shell cmd bluetooth_manager $1; sleep 3
-  adb shell cmd power set-mode $n
-  if [ $n = 1 ]; then adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; else adb shell cmd wifi stop-softap; fi
-  sleep 4
-}
 adb root; sleep 5
-tanda status-awal
 lepas; adb shell pm grant $P android.permission.BLUETOOTH_CONNECT
-semua disable; panel; sleep 1; besar panel_mati; potong s_mati
-rekam r_pesawat 5; adb shell cmd connectivity airplane-mode enable; baris r_pesawat 0.9; potong s_pesawat; besar panel_pesawat
-adb shell cmd connectivity airplane-mode disable; sleep 4; potong s_pesawat_lepas
-rekam r_bt 6; adb shell cmd bluetooth_manager enable; baris r_bt 1.2; sleep 2; potong s_bt
-rekam r_hotspot 6; adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; baris r_hotspot 1.5; sleep 3; potong s_hotspot
-adb shell dumpsys wifi | grep -iE "SoftApState|mSoftApState|Wi-Fi AP|SoftApManager" | head -5
-rekam r_hemat 5; adb shell cmd power set-mode 1; baris r_hemat 0.9; sleep 2; potong s_hemat; besar panel_semua
-adb shell settings put system accelerometer_rotation 0; adb shell cmd location set-location-enabled true; sleep 2; potong s_penuh
-tutup; sleep 1; dinding; rekam r_buka 5; buka 85 250; baris r_buka 1.0; sleep 1
-input_lama() { adb shell input swipe $1 $2 $1 $2 900; }
-tanda kotak-koneksi
-input_lama 291 466; sleep 1.5; besar kotak; tutup; sleep 1
-tanda cas-dan-hemat
-adb shell cmd power set-mode 0; colok; sleep 3; potong s_cas; adb shell dumpsys battery unplug; adb shell dumpsys battery set level 12; sleep 2; potong s_lemah; adb shell cmd power set-mode 1; sleep 2; potong s_lemah_hemat; adb shell dumpsys battery set level 100; sleep 2; potong s_seratus
-tanda matikan
-rekam r_mati 8; adb shell cmd wifi stop-softap; adb shell cmd bluetooth_manager disable; adb shell cmd power set-mode 0; baris r_mati 1.0; sleep 3; potong s_selesai
-adb shell cmd connectivity airplane-mode enable; sleep 2; adb shell cmd bluetooth_manager enable; sleep 3; adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; adb shell cmd power set-mode 1; sleep 4; potong s_pesawat_semua; tutup
-tanda layar-seperti-hp
-adb shell wm size 720x1650; adb shell wm density 320; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; dinding; adb shell input swipe 610 4 610 700 250; sleep 3; besar hp_pesawat
-adb shell cmd connectivity airplane-mode disable; adb shell cmd bluetooth_manager enable; sleep 5; adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; sleep 4; besar hp_semua
-adb shell wm size 720x1560; adb shell wm density 360; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; dinding; adb shell input swipe 610 4 610 700 250; sleep 3; besar hp_sempit; tutup
-adb shell wm size reset; adb shell wm density reset; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 2
-semua disable; adb shell settings put system accelerometer_rotation 1
-tanda tombol-ditekan
-panel; sleep 1
-for i in 1 2; do rekam r_tekan$i 4; [ $i = 1 ] && tap 165 1338 || tap 410 1338; wait $REK; adb pull /sdcard/r_tekan$i.mp4 . >/dev/null; ffmpeg -v error -i r_tekan$i.mp4 -vf "fps=14,trim=start=0.9:duration=1.5,crop=270:150:0:594,tile=5x4:padding=3:color=red" -frames:v 1 t$i.png; convert t$i.png -quality 65 t$i.jpg; echo "GAMBAR-t$i-AWAL"; base64 -w 200 t$i.jpg; echo "GAMBAR-t$i-AKHIR"; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 1; panel; done
+tanda ikon-nyala-mati
+adb shell svc bluetooth enable; adb shell cmd bluetooth_manager enable; adb shell cmd power set-mode 1; sleep 4
+dinding; buka 85 250; sleep 3; potong a_nyala
+rekam r_mati 8; sleep 1; tanda mati-bt; adb shell cmd bluetooth_manager disable; sleep 1.5; tanda mati-hemat; adb shell cmd power set-mode 0; waktu r_mati; potong a_mati
+rekam r_ganti 8; sleep 1; tanda pesawat-nyala; adb shell cmd connectivity airplane-mode enable; sleep 2; tanda pesawat-mati; adb shell cmd connectivity airplane-mode disable; waktu r_ganti; sleep 3; potong a_akhir
 tutup
-tanda pengaturan-lama
-kirim --es daftar "ROTATION,DND,TORCH,VIBRATE,CALCULATOR,CAMERA,"; sleep 3; panel; sleep 1; besar lama; tutup
-for i in 1 2 3 4 5 6; do dinding; buka 85 200; adb shell input keyevent KEYCODE_BACK; done; sleep 2
 tanda rekam-izin
 rekam_mulai() { adb shell am broadcast -n $P/.TestMusic --ei rekam 0 >/dev/null; }
-adb shell input keyevent KEYCODE_HOME; sleep 2; rekam_mulai; sleep 3; besar izin_bawaan; adb shell input keyevent KEYCODE_BACK; sleep 2
 adb install -g shizuku.apk
 adb shell monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
 D=$(adb shell pm path moe.shizuku.privileged.api | head -1 | tr -d '\r' | sed 's/package://; s#base.apk##')
@@ -122,15 +87,18 @@ for m in re.finditer(r'<node [^>]*>',x):
 PY
 lihat() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; python3 -I $PWD/cari.py "$1"; }
 ketuk() { for n in 1 2 3 4 5 6; do XY=$(lihat "$1"); [ -n "$XY" ] && { adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 2; return 0; }; adb shell input swipe 540 1700 540 900 400; sleep 1; done; echo "TIDAK KETEMU $1"; return 1; }
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 4; ketuk "Tab Lanjut" || besar tabgagal
-ketuk "Hilangkan jendela izin"; sleep 2; besar minta_shizuku
-ketuk "Allow all the time"; sleep 2
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-ketuk "Hilangkan jendela izin"; sleep 6; besar sesudah_hilang
+lanjutan() { adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $P/.MainActivity >/dev/null; sleep 4; ketuk "Tab Lanjut"; }
+lanjutan; ketuk "Hilangkan jendela izin"; sleep 2; ketuk "Allow all the time"; sleep 2
+lanjutan; ketuk "Hilangkan jendela izin"; sleep 6; besar sesudah_hilang
 adb shell appops get $P PROJECT_MEDIA
-adb shell input keyevent KEYCODE_HOME; sleep 3; rekam_mulai; sleep 5; besar rekam_diam; adb shell dumpsys activity services $P | grep -E "ServiceRecord|isForeground" | head; sleep 3
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 4; ketuk "Tampilkan lagi jendela"; sleep 5; besar sesudah_kembali; adb shell appops get $P PROJECT_MEDIA
-adb shell ls /sdcard/Movies/ControlCenter
+tanda rekam-tanpa-jendela
+adb shell input keyevent KEYCODE_HOME; sleep 3; rekam_mulai; sleep 7; besar rekam_diam
+adb shell dumpsys media_projection; kirim --ei setop 1; sleep 5; adb shell ls -l /sdcard/Movies /sdcard/Movies/*
+tanda rekam-kedua
+adb shell input keyevent KEYCODE_HOME; sleep 2; rekam_mulai; sleep 6; besar rekam_diam2; kirim --ei setop 1; sleep 4
+tanda kembalikan
+lanjutan; ketuk "Tampilkan lagi jendela"; sleep 5; besar sesudah_kembali; adb shell appops get $P PROJECT_MEDIA
+adb shell input keyevent KEYCODE_HOME; sleep 3; rekam_mulai; sleep 4; besar jendela_kembali; adb shell input keyevent KEYCODE_BACK
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
 echo "=== CRASH ==="
