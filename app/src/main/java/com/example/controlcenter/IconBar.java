@@ -66,9 +66,11 @@ class IconBar {
             int mode = c.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(
                     AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, android.os.Process.myUid(),
                     c.getPackageName());
-            if (mode != AppOpsManager.MODE_DEFAULT) return mode == AppOpsManager.MODE_ALLOWED;
-        } catch (RuntimeException ignored) { }
-        return Settings.canDrawOverlays(c);
+            // Mode bawaan berarti belum diizinkan untuk aplikasi biasa.
+            return mode == AppOpsManager.MODE_ALLOWED;
+        } catch (RuntimeException e) {
+            return Settings.canDrawOverlays(c);
+        }
     }
 
     /** Meminta Shizuku memberi izin itu; hasilnya diperiksa ulang. */
