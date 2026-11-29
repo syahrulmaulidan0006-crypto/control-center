@@ -45,26 +45,19 @@ lagu() { kirim --es judul "'$1'" --es penyanyi "'$2'" --ei panjang $3 --ei posis
 for S in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $S 1; done
 lepas; kirim --ei gaya 0; atur notifyMode 0
 
-tanda tombol
-dinding; lagu Yellow Coldplay 269 40; sleep 2; tap $KAPSUL; sleep 3.5; tap 540 587; sleep 1; besar jeda; sleep 3; besar jeda2
-tap 540 587; sleep 1; tap 785 476; sleep 1.5; besar geser; sleep 3; besar geser2
-tap 175 288; sleep 1.5; shot sampul; tap $LUAR; sleep 2
-tanda gagal-sambung
-adb shell svc wifi disable; adb shell svc data disable; sleep 6; adb shell cmd statusbar collapse; sleep 6
-dinding; lagu "Fix You" "Coldplay" 295 40; sleep 3; tap $KAPSUL; sleep 6; besar gagal
-adb shell svc wifi enable; adb shell svc data enable; sleep 15; tap 737 393; sleep 9; besar cobalagi; tap $LUAR; sleep 2
-tanda cas-berulang
-atur chargeShow 0
-for G in 0 1; do for B in 0 1; do atur capStyle $G; atur capBack $B; dinding; lepas; sleep 1; colok; sleep 3.5; besar cas$G$B; sleep 7; adb shell dumpsys battery unplug; sleep 2; done; done
-atur capStyle 0; atur capBack 0
-dinding; lepas; colok; sleep 3.5; besar casulang; sleep 7; lepas; colok; sleep 3.5; besar casulang2; sleep 7; adb shell dumpsys battery unplug; sleep 2; atur chargeShow 2
-tanda ukuran-layar-berubah
-lagu Yellow Coldplay 269 40; sleep 2; dinding; sleep 1.5; tap $KAPSUL; sleep 3.5; tap $LUAR; sleep 2
-adb shell wm size 720x1600; adb shell wm density 320; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; dinding; sleep 2; besar hphug; tap 360 30; sleep 4; besar hpku; tap 360 1200; sleep 2
-dinding; kirim --ei notif 41; sleep 3.5; besar hpkunotif; sleep 8
-adb shell wm size reset; adb shell wm density reset; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 2; dinding; sleep 2; tap $KAPSUL; sleep 4; besar kembali; tap $LUAR; sleep 2
-tanda gerak
-dinding; tap $KAPSUL; sleep 4; rekam recgerak 5; cetak recgerak; tap $LUAR; sleep 2; rekam recbuka 5; tap $KAPSUL; sleep 4.5; cetak recbuka; rekam rectutup 4; tap $LUAR; cetak rectutup
+buku() {
+  wait $REK; adb pull /sdcard/$1.mp4 . >/dev/null
+  ffmpeg -v error -i $1.mp4 -vf "fps=16,trim=start=0.8:duration=2.5,crop=540:420:0:0,scale=180:140,tile=8x5" -frames:v 1 $1.png
+  convert $1.png -quality 60 $1.jpg
+  echo "GAMBAR-$1-AWAL"; base64 -w 200 $1.jpg; echo "GAMBAR-$1-AKHIR"
+}
+tanda buka
+lagu Yellow Coldplay 269 40; sleep 2
+dinding; sleep 1; rekam bukamusik 4; tap $KAPSUL; buku bukamusik; sleep 1; besar sesudah; tap $LUAR; sleep 2.5
+dinding; sleep 1; rekam bukamusik2 4; tap $KAPSUL; buku bukamusik2; tap $LUAR; sleep 2.5
+kirim --ei henti 0; adb shell input keyevent KEYCODE_HOME; sleep 4
+dinding; sleep 1; rekam bukanotif 4; adb shell cmd notification post -S bigtext -t Budi n1 Halo; buku bukanotif; sleep 8
+dinding; sleep 1; lepas; rekam bukacas 4; colok; buku bukacas; sleep 8; adb shell dumpsys battery unplug
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
 echo "=== CRASH ==="
