@@ -65,13 +65,4 @@ abstract class Face extends FrameLayout {
         addView(v, p);
     }
 
-    /** Bentuk bulat tembus pandang dengan tepi terang di atas. */
-    android.graphics.drawable.Drawable pill(int from, int to) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{from, to});
-        d.setCornerRadius(100 * u);
-        d.setStroke(Math.max(1, px(1)), 0x59FFFFFF);
-        return d;
-    }
 }

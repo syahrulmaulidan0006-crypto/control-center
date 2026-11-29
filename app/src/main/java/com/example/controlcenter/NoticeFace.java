@@ -6,7 +6,6 @@ import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
 import android.service.notification.StatusBarNotification;
 import android.text.InputType;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -46,16 +45,16 @@ class NoticeFace extends Face {
             }
         });
         face.setClipToOutline(true);
-        picture.addView(face, new LayoutParams(px(56), px(56)));
+        picture.addView(face, new LayoutParams(px(46), px(46)));
         if (photo != null) {
             ImageView badge = new ImageView(context);
             badge.setImageDrawable(Notes.icon(context, note));
-            LayoutParams p = new LayoutParams(px(24), px(24));
-            p.leftMargin = px(35);
-            p.topMargin = px(35);
+            LayoutParams p = new LayoutParams(px(20), px(20));
+            p.leftMargin = px(29);
+            p.topMargin = px(29);
             picture.addView(badge, p);
         }
-        head.addView(picture, new LinearLayout.LayoutParams(px(60), px(60)));
+        head.addView(picture, new LinearLayout.LayoutParams(px(46), px(49)));
 
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(LinearLayout.VERTICAL);
@@ -64,23 +63,20 @@ class NoticeFace extends Face {
         String name = Notes.title(note);
         first.addView(text(name.isEmpty() ? Notes.app(context, note.getPackageName()) : name, 18,
                 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView age = text(Notes.age(note.getPostTime()), 12, 0xC0FFFFFF, false);
+        TextView age = text(Notes.age(note.getPostTime()), 12, 0xE6FFFFFF, false);
         age.setPadding(px(8), 0, 0, 0);
         first.addView(age);
         words.addView(first);
         TextView body = text(Notes.body(context, note), 15, 0xFFFFFFFF, false);
-        body.setSingleLine(false);
-        body.setMaxLines(2);
-        body.setEllipsize(TextUtils.TruncateAt.END);
-        body.setPadding(0, px(4), 0, 0);
+        body.setPadding(0, px(3), 0, 0);
         words.addView(body);
         head.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-        place(head, 22, 18, 318, 72);
+        place(head, 18, 13, 354, 52);
 
         actions = new LinearLayout(context);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView read = button(R.drawable.ic_check, "Tandai dibaca", 13);
-        read.setBackground(pill(0x2EFFFFFF, 0x1AFFFFFF));
+        ImageView read = button(R.drawable.ic_check, "Tandai dibaca", 12);
+        read.setBackground(CapGlass.bubble(u, island.liquid()));
         read.setOnClickListener(v -> {
             Haptic.click(getContext());
             if (!Notes.send(getContext(), Notes.readAction(note) == null ? null
@@ -89,13 +85,13 @@ class NoticeFace extends Face {
             }
             island.closeCard();
         });
-        actions.addView(read, new LinearLayout.LayoutParams(px(48), px(48)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, px(48), 1);
+        actions.addView(read, new LinearLayout.LayoutParams(px(44), px(44)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, px(44), 1);
         p.leftMargin = px(10);
         boolean answer = Notes.replyAction(note) != null
                 && !Prefs.is(context, "hideContent", false);
         actions.addView(answer ? reply() : opener(), p);
-        place(actions, 22, 104, 318, 50);
+        place(actions, 18, 72, 354, 44);
         time(0, -1);
     }
 
@@ -114,7 +110,7 @@ class NoticeFace extends Face {
                 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(px(16), 0, px(16), 0);
-        t.setBackground(pill(0x24FFFFFF, 0x17FFFFFF));
+        t.setBackground(CapGlass.bubble(u, island.liquid()));
         t.setOnClickListener(v -> tapped());
         Motion.press(t);
         return t;
@@ -123,8 +119,8 @@ class NoticeFace extends Face {
     private View reply() {
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(px(18), 0, px(5), 0);
-        row.setBackground(pill(0x21FFFFFF, 0x14FFFFFF));
+        row.setPadding(px(18), 0, px(3), 0);
+        row.setBackground(CapGlass.bubble(u, island.liquid()));
         EditText field = new EditText(getContext());
         field.setHint("Balas pesan...");
         field.setHintTextColor(0xC0FFFFFF);

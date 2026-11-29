@@ -353,7 +353,7 @@ public class OverlayService extends AccessibilityService {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         if (handle == null) return;
-        islandRefresh();
+        if (island != null) island.resized();
         // Perubahan mode gelap tidak perlu menutup panel.
         if (handle.getTag().equals(config.orientation)) return;
         removePanel();

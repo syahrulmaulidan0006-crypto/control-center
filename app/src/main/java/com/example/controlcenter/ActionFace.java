@@ -32,7 +32,7 @@ class ActionFace extends Face {
         head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         clock = text(recording ? recorded() : island.clock(), 36, recording ? RED : AMBER, false);
         head.addView(clock);
-        place(head, 24, 20, 314, 50);
+        place(head, 24, 14, 342, 48);
 
         buttons = new LinearLayout(context);
         if (recording) {
@@ -51,14 +51,14 @@ class ActionFace extends Face {
             // Hanya menyembunyikan kapsul; pengatur waktunya ada di aplikasi Jam.
             add("Sembunyikan", island::hideTimer);
         }
-        place(buttons, 20, 86, 322, 46);
+        place(buttons, 18, 68, 354, 44);
         time(0, -1);
     }
 
     private void add(String label, Runnable click) {
         TextView t = text(label, 14, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(pill(0x2EFFFFFF, 0x17FFFFFF));
+        t.setBackground(CapGlass.bubble(u, island.liquid()));
         t.setOnClickListener(v -> {
             Haptic.click(getContext());
             click.run();

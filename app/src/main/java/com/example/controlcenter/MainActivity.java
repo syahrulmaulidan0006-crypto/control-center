@@ -256,10 +256,22 @@ public class MainActivity extends Activity {
         note("Kartu penuh menutupi animasi bawaan sekitar 6 detik; ketuk untuk menutup. "
                 + "Keduanya: kartu penuh, lalu kapsul menampilkan persen.");
         title("Lirik lagu", 16);
-        toggle("Cari lirik dari internet", Lyrics.KEY, false);
-        note("Saat dinyalakan, judul lagu, nama penyanyi, nama album, dan panjang lagu dikirim "
-                + "ke lrclib.net untuk mencari lirik bersinkron. Tidak semua lagu tersedia. "
+        toggle("Cari lirik dari internet", Lyrics.KEY, true);
+        note("Menyala sejak awal. Judul lagu, nama penyanyi, nama album, dan panjang lagu "
+                + "dikirim ke lrclib.net untuk mencari lirik. Tidak semua lagu tersedia. "
                 + "Dimatikan: aplikasi tidak memakai internet sama sekali.");
+        shift();
+        title("Gaya kartu kapsul", 18);
+        choice("Gaya kartu kapsul", CapGlass.STYLE,
+                Prefs.of(this).getInt(CapGlass.STYLE, CapGlass.LIQUID),
+                "Liquid Glass", "Glassmorphism");
+        title("Latar kartu", 16);
+        choice("Latar kartu", CapGlass.BACK,
+                Prefs.of(this).getInt(CapGlass.BACK, CapGlass.CLEAR), "Transparan", "Buram");
+        strength();
+        toggle("Layar belakang ikut buram", CapGlass.BEHIND, false);
+        note("Gaya ini khusus kartu kapsul; control center punya pengaturannya sendiri. "
+                + "Kaca memakai potret layar (Android 11 ke atas).");
         title("Pas-kan dengan kamera", 16);
         position("Jarak kapsul dari atas", Island.TOP, 60, 0);
         position("Lebar kapsul", Island.WIDTH, 100, 45);
@@ -375,6 +387,46 @@ public class MainActivity extends Activity {
                     Prefs.of(this).edit().putInt(key, value).commit();
                     refreshService();
                 });
+    }
+
+    /** Menggeser kekuatan buram sekaligus memilih latar buram. */
+    private void strength() {
+        LinearLayout c = card();
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.NO_GRAVITY);
+        int now = Prefs.of(this).getInt(CapGlass.STRENGTH, 60);
+        TextView name = label("Kekuatan buram: " + now, 15, Color.WHITE);
+        c.addView(name);
+        slider(c, "Kekuatan buram", 100, now,
+                value -> name.setText("Kekuatan buram: " + value),
+                value -> {
+                    Prefs.of(this).edit().putInt(CapGlass.STRENGTH, value)
+                            .putInt(CapGlass.BACK, CapGlass.BLURRED).commit();
+                    refreshService();
+                    rebuildHere();
+                });
+    }
+
+    /** Menyetel lirik yang terasa terlambat atau kecepatan. */
+    private void shift() {
+        LinearLayout c = card();
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.NO_GRAVITY);
+        int now = Prefs.of(this).getInt(Lyrics.SHIFT, 10);
+        TextView name = label(shiftText(now), 15, Color.WHITE);
+        c.addView(name);
+        slider(c, "Geser waktu lirik", 20, now,
+                value -> name.setText(shiftText(value)),
+                value -> {
+                    Prefs.of(this).edit().putInt(Lyrics.SHIFT, value).commit();
+                    refreshService();
+                });
+    }
+
+    private static String shiftText(int value) {
+        float seconds = (value - 10) * 0.5f;
+        return "Waktu lirik: " + (seconds == 0 ? "pas" : Math.abs(seconds) + " detik lebih "
+                + (seconds > 0 ? "cepat" : "lambat"));
     }
 
     private void slider(LinearLayout into, String label, int max, int now,
@@ -704,7 +756,8 @@ public class MainActivity extends Activity {
             if (key.equals("leftSwipe") || key.equals("noSwipeLand") || key.equals("sound")
                     || key.equals("muteNative") || key.equals("vibrate")
                     || key.equals(Island.ON_MUSIC) || key.equals(Island.HUG_MUSIC)
-                    || key.equals(Island.ON_TIMER)) {
+                    || key.equals(Island.ON_TIMER) || key.equals(Lyrics.KEY)
+                    || key.equals(CapGlass.BEHIND)) {
                 refreshService();
             }
         });

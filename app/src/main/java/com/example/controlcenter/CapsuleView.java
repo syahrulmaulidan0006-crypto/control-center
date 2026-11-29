@@ -2,12 +2,10 @@ package com.example.controlcenter;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
@@ -29,7 +27,7 @@ import static com.example.controlcenter.Water.wobble;
  */
 class CapsuleView extends FrameLayout {
     private static final int RED = 0xFFFF453A, AMBER = 0xFFFFB43C, MINT = 0xFF7DFFB8;
-    private static final float CARD = 362;
+    private static final float CARD = 390;
 
     private final Island island;
     private final Camera camera;
@@ -52,6 +50,10 @@ class CapsuleView extends FrameLayout {
     private final Path path = new Path(), clip = new Path();
     private final RectF box = new RectF(), shape = new RectF(), glass = new RectF();
     private float radius, clear;
+    /** Kaca kartu, dan latar seluruh layar bila dipilih. */
+    private CapGlass skin;
+    private View behind;
+    private final Matrix place = new Matrix(), global = new Matrix();
     private boolean scheduled;
     private long last;
     private float downX, downY;
@@ -80,6 +82,20 @@ class CapsuleView extends FrameLayout {
     }
 
     int card() { return card; }
+
+    /** Dipasang sebelum kartu pertama dibuka. */
+    void skin(CapGlass glassSkin, View wall) {
+        skin = glassSkin;
+        behind = wall;
+    }
+
+    CapGlass skin() { return skin; }
+
+    /** Layar di belakang akan berubah: latar buramnya disingkirkan. */
+    void hideBehind() {
+        if (behind != null) behind.setVisibility(GONE);
+        behind = null;
+    }
 
     int hug() { return hug; }
 
@@ -117,10 +133,8 @@ class CapsuleView extends FrameLayout {
 
     /** Ukuran kartu: letak atas dan tingginya. */
     private void measureCard(int kind) {
-        top = kind == Island.CHARGE ? 0 : Math.max(kind == Island.NOTICE ? 48 : 50,
-                camera.bottom + 14);
-        tall = kind == Island.MUSIC ? 270 : kind == Island.NOTICE ? 172
-                : kind == Island.CHARGE ? Math.max(44, camera.bottom + 8) + 124 : 150;
+        top = Math.max(44, camera.bottom + 8);
+        tall = kind == Island.MUSIC ? 196 : kind == Island.CHARGE ? 112 : 128;
     }
 
     /** Tinggi jendela yang diperlukan kartu, dalam piksel. */
@@ -145,12 +159,9 @@ class CapsuleView extends FrameLayout {
         closeAt = 0;
         cardAt = SystemClock.uptimeMillis();
         measureCard(kind);
-        float wide = kind == Island.CHARGE ? 314 : CARD;
-        float from = kind == Island.CHARGE ? Math.max(44, camera.bottom + 8) : top;
-        LayoutParams p = new LayoutParams(Math.round(wide * u),
-                Math.round((kind == Island.CHARGE ? 112 : tall) * u),
+        LayoutParams p = new LayoutParams(Math.round(CARD * u), Math.round(tall * u),
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        p.topMargin = Math.round(from * u);
+        p.topMargin = Math.round(top * u);
         face.time(0, -1);
         addView(face, p);
         kick();
@@ -168,7 +179,7 @@ class CapsuleView extends FrameLayout {
     }
 
     private float closeTime() {
-        return card == Island.NOTICE ? 1.95f : card == Island.CHARGE ? 0.65f : 1.05f;
+        return card == Island.NOTICE ? 1.95f : 1.05f;
     }
 
     void kick() {
@@ -204,6 +215,7 @@ class CapsuleView extends FrameLayout {
                 removeView(face);
                 face = null;
                 card = Island.NONE;
+                if (behind != null) behind.setVisibility(GONE);
                 Runnable done = closed;
                 closed = null;
                 if (done != null) done.run();
@@ -217,8 +229,9 @@ class CapsuleView extends FrameLayout {
             }
         }
         invalidate();
-        long wait = moving ? 0 : card == Island.MUSIC || card == Island.NOTICE ? 33
-                : card != Island.NONE ? 200 : hug == Island.MUSIC && island.playing() ? 60
+        long wait = moving || card == Island.MUSIC && island.playing() ? 0
+                : card == Island.MUSIC || card == Island.NOTICE ? 33
+                : card != Island.NONE ? 200 : hug == Island.MUSIC && island.playing() ? 33
                 : hug == Island.RECORD || hug == Island.TIMER ? 100 : -1;
         if (wait < 0 || !isAttachedToWindow()) return;
         scheduled = true;
@@ -242,11 +255,14 @@ class CapsuleView extends FrameLayout {
     @Override protected void onDraw(Canvas c) {
         if (card != Island.NONE) {
             float t = since(cardAt), k = closeAt == 0 ? -1 : since(closeAt);
-            if (card == Island.CHARGE) charge(c, t, k);
-            else if (card == Island.NOTICE) drop(c, t, k);
+            if (card == Island.NOTICE) drop(c, t, k);
             else flow(c, t, k);
+            if (behind != null) {
+                behind.setAlpha(clear);
+                behind.setVisibility(clear > 0.01f ? VISIBLE : GONE);
+            }
         }
-        if (hug != Island.NONE && card != Island.CHARGE) drawHug(c);
+        if (hug != Island.NONE) drawHug(c);
     }
 
     /** Dari satuan desain ke piksel jendela. */
@@ -267,7 +283,7 @@ class CapsuleView extends FrameLayout {
         float y = mix(2, top, down);
         float x = mix(middle(), 195, clamp(down));
         shape.set(x - w / 2, y, x + w / 2, y + h);
-        radius = Math.min(50, Math.min(h, w) / 2);
+        radius = Math.min(skin.radius(38), Math.min(h, w) / 2);
         clear = smooth(0.35f, 0.95f, t) * (k < 0 ? 1 : 1 - smooth(0.1f, 0.45f, k));
         float stretch = (float) Math.sin(Math.PI * clamp(k < 0 ? t / 0.7f : (k - 0.2f) / 0.75f));
         surface(c, t);
@@ -302,7 +318,7 @@ class CapsuleView extends FrameLayout {
             float h = Math.max(1, mix(40, tall, spread) * (1 - 0.13f * air));
             float cy = mix(y, top + tall / 2, clamp(spread));
             shape.set(195 - w / 2, cy - h / 2, 195 + w / 2, cy + h / 2);
-            radius = Math.min(46, Math.min(h, w) / 2);
+            radius = Math.min(skin.radius(36), Math.min(h, w) / 2);
         } else {
             shape.setEmpty();
         }
@@ -367,7 +383,7 @@ class CapsuleView extends FrameLayout {
         pixels();
         if (clear <= 0.01f || shape.isEmpty()) return;
         c.saveLayerAlpha(glass.left - 40 * u, Math.max(0, glass.top - 40 * u),
-                glass.right + 40 * u, glass.bottom + 50 * u, Math.round(255 * clear));
+                glass.right + 40 * u, glass.bottom + 60 * u, Math.round(255 * clear));
         float r = radius * u;
         // Bayangan lembut di bawah kartu.
         paint.setStyle(Paint.Style.FILL);
@@ -375,80 +391,31 @@ class CapsuleView extends FrameLayout {
         paint.setColor(0x33000000);
         c.save();
         c.clipOutPath(clip);
-        paint.setShadowLayer(22 * u, 0, 10 * u, 0x59000000);
+        paint.setShadowLayer(30 * u, 0, 16 * u, skin.liquid ? 0x47000000 : 0x38000000);
         c.drawRoundRect(glass, r, r, paint);
         paint.clearShadowLayer();
         c.restore();
-        backing(c, r);
-        c.save();
-        c.clipPath(clip);
-        if (card == Island.MUSIC) {
-            paint.setColor(0x4D120C24);
-            c.drawRect(glass, paint);
-            blob(c, 60 + 40 * (float) Math.sin(t * 0.9f - 70), 140
-                    + 26 * (float) Math.cos(t * 1.1f), 0x80FF4F9A);
-            blob(c, 310 + 40 * (float) Math.sin(t * 0.9f + 180), 220
-                    + 26 * (float) Math.cos(t * 1.1f + 220), 0x8C6A5CFF);
-        } else {
-            paint.setColor(0xFFFFFFFF);
-            paint.setShader(new LinearGradient(glass.left, glass.top,
-                    glass.left + glass.width() * 0.2f, glass.bottom,
-                    new int[]{0x33FFFFFF, 0x800D1426, 0x6B0D1426, 0x24FFFFFF},
-                    new float[]{0, 0.38f, 0.75f, 1}, Shader.TileMode.CLAMP));
-            c.drawRect(glass, paint);
-            paint.setShader(null);
+        boolean live = skin.card != null && Frost.enabled(this);
+        if (live) {
+            // Potret diletakkan tepat sejajar dengan layar di belakang kartu.
+            global.reset();
+            transformMatrixToGlobal(global);
+            if (global.invert(place)) {
+                place.preScale(skin.screenWidth / (float) skin.card.getWidth(),
+                        skin.screenHeight / (float) skin.card.getHeight());
+            }
         }
-        if (card == Island.NOTICE) ripples(c, t);
-        // Cahaya di tepi bagian dalam.
-        paint.setStyle(Paint.Style.STROKE);
-        for (int i = 1; i <= 3; i++) {
-            paint.setColor(0x0CFFFFFF);
-            paint.setStrokeWidth(i * 7 * u);
-            c.drawRoundRect(glass, r, r, paint);
+        skin.draw(c, glass, r, u, place, live, t);
+        if (card == Island.NOTICE) {
+            c.save();
+            c.clipPath(clip);
+            ripples(c, t);
+            c.restore();
         }
-        paint.setStyle(Paint.Style.FILL);
-        c.restore();
-        rim(c, r);
         c.restore();
     }
 
-    /** Potret layar yang diburamkan, atau isian pekat bila potret tidak tersedia. */
-    private void backing(Canvas c, float r) {
-        Frost.begin(this);
-        if (Frost.active()) {
-            Frost.draw(c, glass, r, u, Glass.clear, true);
-        } else {
-            paint.setShader(null);
-            paint.setColor(0xEB141028);
-            c.drawRoundRect(glass, r, r, paint);
-        }
-        Frost.end();
-    }
-
-    private void rim(Canvas c, float r) {
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.4f * u);
-        paint.setColor(0xFFFFFFFF);
-        paint.setShader(new LinearGradient(0, glass.top, 0, glass.bottom,
-                new int[]{0xBFFFFFFF, 0x24FFFFFF, 0x1FFFFFFF, 0x80FFFFFF},
-                new float[]{0, 0.3f, 0.75f, 1}, Shader.TileMode.CLAMP));
-        float inset = 0.7f * u;
-        c.drawRoundRect(glass.left + inset, glass.top + inset, glass.right - inset,
-                glass.bottom - inset, r - inset, r - inset, paint);
-        paint.setShader(null);
-        paint.setStyle(Paint.Style.FILL);
-    }
-
-    private void blob(Canvas c, float x, float y, int color) {
-        float px = glass.left + x * u, py = glass.top + (y - 50) * u, r = 130 * u;
-        paint.setColor(0xFFFFFFFF);
-        paint.setShader(new RadialGradient(px, py, r, color, color & 0x00FFFFFF,
-                Shader.TileMode.CLAMP));
-        c.drawCircle(px, py, r, paint);
-        paint.setShader(null);
-    }
-
-    /** Dua cincin riak dan ombak tipis hijau di dasar kartu pesan. */
+    /** Dua cincin riak saat tetesan pesan mendarat. */
     private void ripples(Canvas c, float t) {
         float cx = glass.centerX(), cy = glass.top + glass.height() * 0.4f;
         paint.setStyle(Paint.Style.STROKE);
@@ -460,78 +427,6 @@ class CapsuleView extends FrameLayout {
             c.drawCircle(cx, cy, 45 * u * (0.2f + 5 * v), paint);
         }
         paint.setStyle(Paint.Style.FILL);
-        float shift = (t * 70) % 390;
-        path.reset();
-        float base = glass.bottom - 16 * u, start = glass.left - shift * u;
-        path.moveTo(start, base);
-        for (int i = 0; i < 8; i++) {
-            float x = start + i * 97.5f * u;
-            path.quadTo(x + 48.75f * u, base + (i % 2 == 0 ? -18 : 18) * u, x + 97.5f * u, base);
-        }
-        path.lineTo(start + 780 * u, glass.bottom);
-        path.lineTo(start, glass.bottom);
-        path.close();
-        paint.setColor(0x385CF2AA);
-        c.drawPath(path, paint);
-    }
-
-    /** Dicas: melebar memeluk kamera, mekar ke bawah, lalu kembali. */
-    private void charge(Canvas c, float t, float k) {
-        float wider = spring(t, 6.5f, 8);
-        float bloom = spring(t - 0.9f, 6.5f, 8) * (k < 0 ? 1 : 1 - smooth(0, 0.6f, k));
-        float hugW = Math.max(camera.hug, camera.width + 112);
-        float w = mix(mix(camera.width, hugW, wider), CARD, bloom);
-        float h = Math.max(14, mix(mix(14, hugTall(), wider), tall, bloom));
-        float x = mix(middle(), 195, clamp(bloom));
-        radius = mix(18, 44, clamp(bloom));
-        shape.set(x - w / 2, -radius - 4, x + w / 2, h);
-        float open = clamp(bloom);
-        glow(c, smooth(0, 0.3f, t) * (1 - smooth(0.5f, 1.5f, t)));
-        pixels();
-        float r = radius * u;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(null);
-        paint.setColor(0xFF000000);
-        paint.setShadowLayer(24 * u, 0, 0, Theme.alpha(0xFF50F0AA,
-                Math.round(110 * clamp(wider))));
-        c.drawRoundRect(glass, r, r, paint);
-        paint.clearShadowLayer();
-        if (open > 0.01f) {
-            c.saveLayerAlpha(glass.left, 0, glass.right, glass.bottom, Math.round(255 * open));
-            backing(c, r);
-            c.restore();
-        }
-        // Hitam di atas lalu membaur menjadi kaca.
-        float black = camera.bottom * u, end = Math.max(black + 1, glass.bottom);
-        float mid = Math.min(0.9f, (camera.bottom + 42) * u / end);
-        paint.setColor(0xFFFFFFFF);
-        paint.setShader(new LinearGradient(0, 0, 0, end, new int[]{0xFF000000, 0xFF000000,
-                Theme.alpha(0xFF0A0E1E, Math.round(mix(255, 133, open))),
-                Theme.alpha(open > 0.5f ? 0xFFFFFFFF : 0xFF0A0E1E,
-                        Math.round(mix(255, 36, open)))},
-                new float[]{0, Math.min(mid - 0.01f, black / end), mid, 1},
-                Shader.TileMode.CLAMP));
-        c.drawRoundRect(glass, r, r, paint);
-        paint.setShader(null);
-        if (open > 0.05f) rim(c, r);
-        float side = smooth(0.2f, 0.45f, t) * (1 - clamp(bloom * 2.2f));
-        if (side > 0.01f) {
-            begin(c);
-            sides(c, Island.CHARGE, middle() - hugW / 2, middle() + hugW / 2, side);
-            c.restore();
-        }
-    }
-
-    private void glow(Canvas c, float alpha) {
-        if (alpha <= 0.01f) return;
-        begin(c);
-        paint.setColor(0xFFFFFFFF);
-        paint.setShader(new RadialGradient(middle(), 10, 150,
-                Theme.alpha(0xFF6EFFBE, Math.round(170 * alpha)), 0x006EFFBE,
-                Shader.TileMode.CLAMP));
-        c.drawCircle(middle(), 10, 150, paint);
-        paint.setShader(null);
-        c.restore();
     }
 
     private void drawHug(Canvas c) {
@@ -550,7 +445,7 @@ class CapsuleView extends FrameLayout {
         c.drawRoundRect(x - w / 2, -24, x + w / 2, h, 18, 18, paint);
         float side = smooth(0.35f, 0.7f, t) * (1 - clamp(going * 3));
         // Tulisan di samping kamera menyingkir selagi kartu air terbuka.
-        if (card == Island.MUSIC || card == Island.TIMER || card == Island.RECORD) {
+        if (card != Island.NONE && card != Island.NOTICE) {
             side *= closeAt == 0 ? 1 - smooth(0, 0.3f, since(cardAt))
                     : smooth(0.6f, 0.95f, since(closeAt));
         }
@@ -576,11 +471,11 @@ class CapsuleView extends FrameLayout {
             paint.setColor(0xFFFFFFFF);
             MusicFace.drawDisc(getContext(), c, paint, from, y, r,
                     MusicFace.angle(island.playing()));
-            double time = SystemClock.uptimeMillis() / 1000.0;
+            float time = MusicFace.phase(island.playing());
             paint.setColor(0xFFFFFFFF);
             for (int i = 0; i < 7; i++) {
-                float h = island.playing() ? 5 + 16 * (float) Math.abs(
-                        Math.sin(time * (6 + i * 0.9) + i * 1.9)) : 5;
+                float h = 5 + 14 * (0.5f + 0.5f * (float) Math.sin(time * 2.4f - i * 0.7f))
+                        * (0.6f + 0.4f * (float) Math.sin(time * 1.1f + i * 0.5f));
                 float x = to - 40.6f + i * 6.2f;
                 c.drawRoundRect(x, y - h / 2, x + 3.4f, y + h / 2, 1.7f, 1.7f, paint);
             }
