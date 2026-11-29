@@ -90,7 +90,8 @@ class StatusRow extends View {
             wireless = new Mark(), internet = new Mark(), linked = new Mark();
     final Mark[] marks = {airplane, bluetooth, hotspot, rotation, location, saver,
             wireless, internet, linked};
-    private boolean wantRotation, wantLocation, wantInternet;
+    boolean wantRotation;
+    private boolean wantLocation, wantInternet;
     private String logged = "";
     private boolean listening;
     private final TextPaint digits = new TextPaint(Paint.ANTI_ALIAS_FLAG);

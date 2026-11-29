@@ -764,13 +764,21 @@ public class MainActivity extends Activity {
                 : "Belum diizinkan", secure ? GOOD : BAD, () -> { });
         row("Rekam layar tanpa jendela izin", silent ? "Sudah diizinkan" : "Belum diizinkan",
                 silent ? GOOD : BAD, () -> { });
-        if (!secure || !silent) button("Izinkan semua", this::allowAll);
+        boolean over = Settings.canDrawOverlays(this);
+        row("Ikon sembunyi saat layar penuh", over ? "Sudah diizinkan"
+                : "Belum: hanya sembunyi saat layar mendatar. Ketuk untuk mengizinkan sendiri",
+                over ? GOOD : BAD, () -> {
+                    if (!Settings.canDrawOverlays(this)) {
+                        open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
+                    }
+                });
+        if (!secure || !silent || !over) button("Izinkan semua", this::allowAll);
         note("Cukup sekali dengan aplikasi Shizuku aktif; sesudahnya tetap berlaku walau "
                 + "Shizuku mati. Perlu diulang bila aplikasi dihapus. Dengan izin rekam, "
                 + "aplikasi ini bisa mulai merekam layar tanpa bertanya.");
         button("Kembalikan semua seperti semula", this::restoreAll);
-        note("Mematikan ikon status bar, memunculkan ikon bawaan, dan menampilkan lagi "
-                + "jendela izin rekam. Cadangan lewat komputer: adb shell settings delete "
+        note("Mematikan ikon status bar, memunculkan ikon bawaan, mencabut izin layar penuh, "
+                + "dan menampilkan lagi jendela izin rekam. Cadangan lewat komputer: adb shell settings delete "
                 + "secure icon_blacklist");
     }
 
@@ -800,8 +808,18 @@ public class MainActivity extends Activity {
         boolean icons = IconBar.restoreNative(this);
         Log.i("ControlCenter", "kembalikan semua: ikon " + icons);
         if (!icons) toast("Ikon bawaan belum kembali. Izinkan lewat Shizuku lalu coba lagi.");
-        if (recordsSilently()) recordConsent(false);
-        else if (icons) toast("Sudah dikembalikan");
+        if (!recordsSilently() && !Settings.canDrawOverlays(this)) {
+            if (icons) toast("Sudah dikembalikan");
+        } else if (shizuku()) {
+            Shell.run(this, shell -> {
+                shell.toggle("overlay", false);
+                return shell.toggle("record_consent", false);
+            }, ok -> {
+                Log.i("ControlCenter", "izin tambahan dicabut: " + ok);
+                if (ok && icons) toast("Sudah dikembalikan");
+                root.postDelayed(this::applied, 400);
+            });
+        }
         applied();
     }
 

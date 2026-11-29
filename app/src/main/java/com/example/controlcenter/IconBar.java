@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
@@ -18,6 +19,8 @@ import android.util.Log;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -38,8 +41,9 @@ class IconBar {
     private static final String HIDDEN = "barHidden", BEFORE = "barBefore", KEY = "icon_blacklist";
     /** Nama ikon bagian kanan di Android dan sebagian MIUI; jam dan ikon notifikasi tidak ikut. */
     private static final String[] SLOTS = {"mobile", "wifi", "airplane", "bluetooth", "hotspot",
-            "battery", "alarm_clock", "zen", "volume", "mute", "vpn", "no_sim", "volte",
-            "vowifi", "hd"};
+            "battery", "alarm_clock", "zen", "volume", "mute", "vpn", "rotate", "location",
+            "headset", "nfc", "cast", "data_saver", "speakerphone", "ethernet", "no_sim",
+            "volte", "vowifi", "hd"};
 
     static boolean on(Context c) { return Prefs.is(c, ON, false); }
 
@@ -54,8 +58,12 @@ class IconBar {
 
     /** Meminta Shizuku memberi izin itu; hasilnya diperiksa ulang. */
     static void grant(Context c, java.util.function.Consumer<Boolean> done) {
-        Shell.run(c, shell -> shell.toggle("secure", true),
-                ok -> done.accept(permitted(c)));
+        Shell.run(c, shell -> {
+            int code = shell.toggle("secure", true);
+            // Untuk mengenali layar penuh; kegagalannya tidak menghalangi yang lain.
+            shell.toggle("overlay", true);
+            return code;
+        }, ok -> done.accept(permitted(c)));
     }
 
     private static Set<String> split(String value) {
@@ -115,6 +123,9 @@ class IconBar {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private BarView view;
+    /** Jendela sepiksel di bawah status bar, satu-satunya yang diberi tahu layar penuh. */
+    private View probe;
+    private WindowManager probeWindows;
     private boolean covered;
     private long shotAt;
 
@@ -197,13 +208,57 @@ class IconBar {
         view = made;
         made.covered(covered);
         made.shown = this::soon;
+        addProbe(made, display);
         Log.i("ControlCenter", "ikon bar dipasang: " + width + "x" + height);
         handler.postDelayed(watch, 500);
+    }
+
+    /**
+     * Jendela aksesibilitas berada di atas status bar sehingga tidak tahu apakah status bar
+     * sedang disembunyikan. Pengintai ini memakai izin "tampil di atas aplikasi lain".
+     * Tanpa izin itu, ikon disembunyikan saat layar mendatar saja.
+     */
+    @SuppressWarnings("deprecation")
+    private void addProbe(BarView target, Display display) {
+        if (!Settings.canDrawOverlays(service)) return;
+        int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        try {
+            Context context = Build.VERSION.SDK_INT >= 30
+                    ? service.createDisplayContext(display).createWindowContext(type, null)
+                    : service.getApplicationContext();
+            View made = new View(context);
+            if (Build.VERSION.SDK_INT >= 30) {
+                made.setOnApplyWindowInsetsListener((v, insets) -> {
+                    target.full(!insets.isVisible(WindowInsets.Type.statusBars()));
+                    return insets;
+                });
+            } else {
+                made.setOnSystemUiVisibilityChangeListener(flags ->
+                        target.full((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0));
+            }
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(1, 1, type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.LEFT;
+            if (Build.VERSION.SDK_INT >= 30) p.setFitInsetsTypes(0);
+            probeWindows = context.getSystemService(WindowManager.class);
+            probeWindows.addView(made, p);
+            probe = made;
+            target.probe = made;
+        } catch (RuntimeException e) {
+            Log.w("ControlCenter", "pengintai layar penuh gagal dipasang: " + e);
+        }
     }
 
     private void remove() {
         handler.removeCallbacks(watch);
         handler.removeCallbacks(sample);
+        View spy = probe;
+        probe = null;
+        if (spy != null && spy.isAttachedToWindow()) probeWindows.removeViewImmediate(spy);
         BarView old = view;
         view = null;
         if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);

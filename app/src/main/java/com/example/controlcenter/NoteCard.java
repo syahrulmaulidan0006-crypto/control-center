@@ -262,6 +262,16 @@ class NoteCard extends LinearLayout {
                 swipeUp.run();
                 return true;
             }
+            // Jari yang sudah berpindah jauh bukan ketukan.
+            if (a == MotionEvent.ACTION_UP && Math.hypot(dx, dy)
+                    > ViewConfiguration.get(getContext()).getScaledTouchSlop() * 2) {
+                a = MotionEvent.ACTION_CANCEL;
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(a);
+                super.onTouchEvent(cancel);
+                cancel.recycle();
+                return true;
+            }
         }
         return super.onTouchEvent(e);
     }

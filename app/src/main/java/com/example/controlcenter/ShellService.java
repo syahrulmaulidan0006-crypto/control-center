@@ -25,6 +25,9 @@ public class ShellService extends IShell.Stub {
                 // Izin menulis pengaturan sistem, hanya untuk aplikasi ini.
                 return exec("pm", on ? "grant" : "revoke", "com.example.controlcenter",
                         "android.permission.WRITE_SECURE_SETTINGS");
+            case "overlay":
+                return exec("appops", "set", "com.example.controlcenter",
+                        "SYSTEM_ALERT_WINDOW", on ? "allow" : "default");
             case "battery":
                 String value = on ? "1" : "0";
                 int done = exec("settings", "put", "global", "low_power", value);

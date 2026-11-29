@@ -24,7 +24,9 @@ class BarView extends StatusRow {
     private final boolean badges, cover;
     private final float density, padding, lift, size;
     private final Mark alarm, silent, quiet, moon, vpn;
-    private final Mark[] extras;
+    private final Mark[] extras, smalls;
+    /** Pengintai layar penuh; null bila izinnya belum ada. */
+    View probe;
     private boolean full, hidden, vibrating;
     private int under;
     private float tint = -1, shownAlpha = 1, scale;
@@ -52,12 +54,12 @@ class BarView extends StatusRow {
         moon = new Mark();
         vpn = new Mark();
         extras = new Mark[]{alarm, silent, quiet, moon, vpn};
+        smalls = new Mark[]{rotation, alarm, silent, quiet, moon, vpn};
         under = (context.getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES ? Color.BLACK
                 : 0xFF202020;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        watchFullscreen();
         read();
     }
 
@@ -66,20 +68,7 @@ class BarView extends StatusRow {
         return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
-    @SuppressWarnings("deprecation")
-    private void watchFullscreen() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            setOnApplyWindowInsetsListener((v, insets) -> {
-                full(!insets.isVisible(WindowInsets.Type.statusBars()));
-                return insets;
-            });
-        } else {
-            setOnSystemUiVisibilityChangeListener(flags ->
-                    full((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0));
-        }
-    }
-
-    private void full(boolean value) {
+    void full(boolean value) {
         if (full == value) return;
         full = value;
         Log.i("ControlCenter", "ikon bar layar penuh: " + value);
@@ -113,10 +102,14 @@ class BarView extends StatusRow {
         super.read();
         // Dipanggil juga oleh pembuat kelas induk, sebelum bagian ini siap.
         if (extras == null) return;
-        if (Build.VERSION.SDK_INT >= 30 && getRootWindowInsets() != null) {
-            full(!getRootWindowInsets().isVisible(WindowInsets.Type.statusBars()));
-        }
         Context c = getContext();
+        if (probe == null) {
+            full(c.getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+        } else if (Build.VERSION.SDK_INT >= 30 && probe.getRootWindowInsets() != null) {
+            full(!probe.getRootWindowInsets().isVisible(WindowInsets.Type.statusBars()));
+        }
+        rotation.want = wantRotation;
         try {
             alarm.want = c.getSystemService(AlarmManager.class).getNextAlarmClock() != null;
             int ringer = c.getSystemService(AudioManager.class).getRingerMode();
@@ -141,7 +134,6 @@ class BarView extends StatusRow {
         super.onAttachedToWindow();
         long now = SystemClock.uptimeMillis();
         for (Mark m : extras) { m.value = 0; m.speed = 0; m.since = 0; m.after = now; }
-        if (Build.VERSION.SDK_INT >= 30) requestApplyInsets();
     }
 
     @Override boolean waving(Mark m, long now) {
@@ -158,7 +150,7 @@ class BarView extends StatusRow {
         if (wireless.want) wide += 20;
         for (Mark m : new Mark[]{hotspot, bluetooth}) if (m.want) wide += 20;
         if (badges && saver.want) wide += 20;
-        if (spare) for (Mark m : extras) if (m.want) wide += 17;
+        if (spare) for (Mark m : smalls) if (m.want) wide += 17;
         return wide + 6;
     }
 
@@ -275,7 +267,7 @@ class BarView extends StatusRow {
             x -= 20 * d * saver.shown();
         }
         if (spare) {
-            for (Mark m : extras) {
+            for (Mark m : smalls) {
                 float a = m.shown();
                 if (a <= 0.01f) continue;
                 small(c, m, x - 7 * d, mid, a);
@@ -313,9 +305,9 @@ class BarView extends StatusRow {
         c.restore();
     }
 
-    /** Alarm, getar, senyap, Jangan Ganggu, dan VPN. */
+    /** Kunci rotasi, alarm, getar, senyap, Jangan Ganggu, dan VPN. */
     private void small(Canvas c, Mark m, float cx, float cy, float a) {
-        int res = m == alarm ? R.drawable.ic_alarm : m == silent ? R.drawable.ic_vibrate
+        int res = m == rotation ? R.drawable.ic_rotation : m == alarm ? R.drawable.ic_alarm : m == silent ? R.drawable.ic_vibrate
                 : m == quiet ? R.drawable.ic_mute : m == moon ? R.drawable.ic_moon
                 : R.drawable.ic_vpn;
         tinted(c, res, cx, cy, 14 * d * Math.max(0, m.value), a, ink);
