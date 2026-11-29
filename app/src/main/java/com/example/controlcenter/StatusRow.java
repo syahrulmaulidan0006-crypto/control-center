@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -31,11 +32,11 @@ import android.view.View;
  * mode pesawat, Bluetooth, hotspot, dan hemat baterai yang muncul dengan gerakan.
  */
 class StatusRow extends View {
-    private static final int ORANGE = 0xFFFF9F0A, BLUE = 0xFF2F8CFF, GREEN = 0xFF30D158,
+    static final int ORANGE = 0xFFFF9F0A, BLUE = 0xFF2F8CFF, GREEN = 0xFF30D158,
             YELLOW = 0xFFFFD60A, RED = 0xFFFF5C5C, CHARGE = 0xFF37D98A;
 
     /** Satu tanda yang muncul dan hilang dengan pegas. */
-    private static final class Mark {
+    static final class Mark {
         boolean want;
         float value, speed;
         /** Saat mulai muncul, untuk gerakan khasnya. */
@@ -69,21 +70,30 @@ class StatusRow extends View {
         }
     }
 
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float d;
-    private String carrier = "", oldCarrier = "", network = "";
-    private int signal, wifi = 2, battery, color;
-    private boolean charging, connected;
-    private float fill, carrierTurn = 1;
-    private long drawn;
-    private final Mark airplane = new Mark(), bluetooth = new Mark(), hotspot = new Mark(),
+    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Piksel per dp; baris di status bar mengubahnya untuk mengatur ukuran. */
+    float d;
+    String carrier = "";
+    private String oldCarrier = "", network = "";
+    int signal, wifi = 2, battery, color;
+    boolean charging;
+    private boolean connected;
+    float fill;
+    private float carrierTurn = 1;
+    long drawn;
+    /** Warna tulisan dan ikon polos: putih di panel, bisa hitam di status bar. */
+    int ink = 0xFFFFFFFF;
+    /** Angka baterai ditulis di dalam baterai. */
+    boolean inside;
+    final Mark airplane = new Mark(), bluetooth = new Mark(), hotspot = new Mark(),
             rotation = new Mark(), location = new Mark(), saver = new Mark(),
             wireless = new Mark(), internet = new Mark(), linked = new Mark();
-    private final Mark[] marks = {airplane, bluetooth, hotspot, rotation, location, saver,
+    final Mark[] marks = {airplane, bluetooth, hotspot, rotation, location, saver,
             wireless, internet, linked};
     private boolean wantRotation, wantLocation, wantInternet;
     private String logged = "";
     private boolean listening;
+    private final TextPaint digits = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -100,6 +110,7 @@ class StatusRow extends View {
     StatusRow(Context context) {
         super(context);
         d = context.getResources().getDisplayMetrics().density;
+        inside = IconBar.insideBattery(context);
         read();
         fill = battery;
         carrierTurn = 1;
@@ -144,7 +155,7 @@ class StatusRow extends View {
         return Settings.Global.getInt(getContext().getContentResolver(), key, 0);
     }
 
-    private void read() {
+    void read() {
         Context c = getContext();
         try {
             Intent b = c.registerReceiver(null,
@@ -230,7 +241,7 @@ class StatusRow extends View {
                 ? "Tanpa SIM" : "Seluler";
     }
 
-    private static int mix(int from, int to, float amount) {
+    static int mix(int from, int to, float amount) {
         int out = 0;
         for (int shift = 0; shift < 32; shift += 8) {
             int a = (from >>> shift) & 0xFF, b = (to >>> shift) & 0xFF;
@@ -239,25 +250,33 @@ class StatusRow extends View {
         return out;
     }
 
-    private void icon(Canvas c, int res, float cx, float cy, float size, float alpha) {
+    void icon(Canvas c, int res, float cx, float cy, float size, float alpha) {
+        tinted(c, res, cx, cy, size, alpha, 0xFFFFFFFF);
+    }
+
+    void tinted(Canvas c, int res, float cx, float cy, float size, float alpha, int tint) {
         Drawable icon = getContext().getDrawable(res).mutate();
+        icon.setTint(tint);
         icon.setBounds(Math.round(cx - size / 2), Math.round(cy - size / 2),
                 Math.round(cx + size / 2), Math.round(cy + size / 2));
         icon.setAlpha(Math.round(255 * Math.max(0, Math.min(1, alpha))));
         icon.draw(c);
     }
 
-    private void text(Canvas c, String value, float x, float y, int ink, float alpha) {
+    void text(Canvas c, String value, float x, float y, int tone, float alpha) {
         if (alpha <= 0.01f) return;
-        paint.setColor(ink);
+        paint.setColor(tone);
         paint.setAlpha(Math.round(255 * Math.min(1, alpha)));
-        paint.setShadowLayer(3 * d, 0, d, Math.round(0x99 * Math.min(1, alpha)) << 24);
+        // Bayangan gelap hanya membantu tulisan terang.
+        if (ink == 0xFFFFFFFF) {
+            paint.setShadowLayer(3 * d, 0, d, Math.round(0x99 * Math.min(1, alpha)) << 24);
+        }
         c.drawText(value, x, y, paint);
         paint.clearShadowLayer();
     }
 
     /** Lingkaran berwarna dengan kilau tipis, tempat ikon putih berada. */
-    private void disc(Canvas c, float cx, float cy, float radius, int ink, float alpha) {
+    void disc(Canvas c, float cx, float cy, float radius, int ink, float alpha) {
         paint.setColor(ink);
         paint.setAlpha(Math.round(255 * alpha));
         paint.setShadowLayer(3 * d, 0, d, Math.round(0x70 * alpha) << 24);
@@ -274,7 +293,7 @@ class StatusRow extends View {
     }
 
     /** Cincin yang melebar lalu memudar. */
-    private void ring(Canvas c, float cx, float cy, float from, float to, float t, int ink,
+    void ring(Canvas c, float cx, float cy, float from, float to, float t, int ink,
             float alpha) {
         if (t <= 0 || t >= 1) return;
         paint.setStyle(Paint.Style.STROKE);
@@ -285,7 +304,7 @@ class StatusRow extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void plane(Canvas c, float cx, float cy, long now) {
+    void plane(Canvas c, float cx, float cy, long now) {
         float a = airplane.shown(), t = airplane.intro(now, 620);
         float far = (1 - t) * (1 - t) * (1 - t);
         c.save();
@@ -309,16 +328,16 @@ class StatusRow extends View {
         c.restore();
     }
 
-    private void badge(Canvas c, Mark m, float cx, float cy, long now) {
+    void badge(Canvas c, Mark m, float cx, float cy, long now) {
         float a = m.shown();
         if (a <= 0.01f) return;
         float t = m.intro(now, 700);
-        if (m == hotspot) {
+        if (m == hotspot && waving(m, now)) {
             // Gelombang pancaran terus berulang selama hotspot menyala.
             float wave = (now % 1800) / 1800f;
             ring(c, cx, cy, 8.5f * d, 12 * d, wave, GREEN, a);
             ring(c, cx, cy, 8.5f * d, 12 * d, (wave + 0.5f) % 1, GREEN, a * 0.7f);
-        } else {
+        } else if (m != hotspot) {
             ring(c, cx, cy, 8 * d, 12 * d, t, BLUE, a);
             ring(c, cx, cy, 8 * d, 12 * d, t * 1.4f - 0.4f, BLUE, a);
         }
@@ -339,11 +358,30 @@ class StatusRow extends View {
         c.restore();
     }
 
-    private void battery(Canvas c, float right, float mid, long now) {
-        paint.setColor(0x80FFFFFF);
+    /** Gelombang pancaran hotspot terus berulang di panel. */
+    boolean waving(Mark m, long now) { return true; }
+
+    /** Warna baterai berpindah halus mengikuti keadaannya; true selagi masih bergerak. */
+    boolean tone(float seconds) {
+        boolean moving = false;
+        int goal = saver.want ? YELLOW : charging ? CHARGE : battery <= 20 ? RED : ink;
+        if (color == 0) color = goal;
+        if (color != goal) {
+            int next = mix(color, goal, Math.min(1, seconds * 9));
+            color = next == color ? goal : next;
+            moving = true;
+        }
+        fill += (battery - fill) * Math.min(1, seconds * 7);
+        if (Math.abs(battery - fill) > 0.5f) moving = true;
+        else fill = battery;
+        return moving;
+    }
+
+    void battery(Canvas c, float right, float mid, long now) {
+        paint.setColor(Theme.alpha(ink, 0x80));
         c.drawRoundRect(right - 2 * d, mid - 2.5f * d, right, mid + 2.5f * d, d, d, paint);
         RectF body = new RectF(right - 30 * d, mid - 7 * d, right - 3 * d, mid + 7 * d);
-        paint.setColor(0x59FFFFFF);
+        paint.setColor(Theme.alpha(ink, 0x59));
         c.drawRoundRect(body, 4.5f * d, 4.5f * d, paint);
         paint.setColor(color);
         c.save();
@@ -362,7 +400,9 @@ class StatusRow extends View {
             c.restore();
         }
         float cx = body.centerX();
-        if (charging) {
+        if (inside) {
+            number(c, body, mid);
+        } else if (charging) {
             Path bolt = new Path();
             bolt.moveTo(cx + 1.5f * d, mid - 6 * d);
             bolt.lineTo(cx - 4 * d, mid + d);
@@ -397,6 +437,42 @@ class StatusRow extends View {
         }
     }
 
+    /** Angka di dalam baterai; warnanya berbalik di bagian yang sudah terisi. */
+    private void number(Canvas c, RectF body, float mid) {
+        digits.setTextSize((battery >= 100 ? 9.5f : 11) * d);
+        digits.setFakeBoldText(true);
+        digits.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        digits.setTextAlign(Paint.Align.CENTER);
+        String value = String.valueOf(battery);
+        float bolt = charging ? 5.5f * d : 0;
+        float cx = body.centerX() - bolt / 2;
+        float base = mid - (digits.descent() + digits.ascent()) / 2;
+        float edge = body.left + body.width() * fill / 100f;
+        // Terang di atas isian gelap, gelap di atas isian terang.
+        boolean light = Color.luminance(color) > 0.35f;
+        for (int side = 0; side < 2; side++) {
+            int tone = side == 0 ? light ? 0xFF111318 : 0xFFFFFFFF : ink;
+            c.save();
+            if (side == 0) c.clipRect(body.left, body.top, edge, body.bottom);
+            else c.clipRect(edge, body.top, body.right, body.bottom);
+            digits.setColor(tone);
+            c.drawText(value, cx, base, digits);
+            if (charging) {
+                float x = cx + digits.measureText(value) / 2 + 3 * d;
+                Path mark = new Path();
+                mark.moveTo(x + d, mid - 4.5f * d);
+                mark.lineTo(x - 2.4f * d, mid + 0.7f * d);
+                mark.lineTo(x - 0.2f * d, mid + 0.7f * d);
+                mark.lineTo(x - d, mid + 4.5f * d);
+                mark.lineTo(x + 2.4f * d, mid - 0.7f * d);
+                mark.lineTo(x + 0.2f * d, mid - 0.7f * d);
+                mark.close();
+                c.drawPath(mark, digits);
+            }
+            c.restore();
+        }
+    }
+
     @Override protected void onDraw(Canvas c) {
         float h = getHeight(), mid = h / 2, width = getWidth();
         long now = SystemClock.uptimeMillis();
@@ -410,7 +486,7 @@ class StatusRow extends View {
         String level = battery + "%";
 
         // Ruang yang terbatas: tulisan internet mengalah dulu, lalu ikon lokasi.
-        float rightNeed = 33 * d + 6 * d + paint.measureText(level) + 7 * d
+        float rightNeed = 33 * d + 6 * d + (inside ? 0 : paint.measureText(level)) + 7 * d
                 + (bluetooth.want ? 22 * d : 0) + (hotspot.want ? 22 * d : 0)
                 + (wantRotation ? 21 * d : 0);
         float leftNeed = 27 * d + paint.measureText(carrier)
@@ -425,20 +501,14 @@ class StatusRow extends View {
         for (Mark m : marks) moving |= m.step(seconds, now);
 
         // Kanan: dari baterai ke kiri.
-        int goal = saver.want ? YELLOW : charging ? CHARGE : battery <= 20 ? RED : 0xFFFFFFFF;
-        if (color == 0) color = 0xFFFFFFFF;
-        if (color != goal) {
-            int next = mix(color, goal, Math.min(1, seconds * 9));
-            color = next == color ? goal : next;
-            moving = true;
-        }
-        fill += (battery - fill) * Math.min(1, seconds * 7);
-        if (Math.abs(battery - fill) > 0.5f) moving = true;
-        else fill = battery;
+        moving |= tone(seconds);
         float right = width - 2 * d;
         battery(c, right, mid, now);
-        float x = right - 36 * d - paint.measureText(level);
-        text(c, level, x, baseline, saver.want ? color : 0xFFFFFFFF, 1);
+        float x = right - 34 * d;
+        if (!inside) {
+            x = right - 36 * d - paint.measureText(level);
+            text(c, level, x, baseline, saver.want ? color : 0xFFFFFFFF, 1);
+        }
         x -= 7 * d;
         for (Mark m : new Mark[]{hotspot, bluetooth}) {
             float a = m.shown();

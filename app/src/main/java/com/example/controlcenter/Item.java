@@ -95,8 +95,8 @@ enum Item {
     static java.util.List<Item> standard() {
         java.util.List<Item> list = new java.util.ArrayList<>();
         for (int i = ROTATION.ordinal(); i <= VIBRATE.ordinal(); i++) list.add(values()[i]);
-        // Hotspot dan penghemat baterai di baris teratas agar langsung terlihat.
-        list.add(HOTSPOT);
+        // Penghemat baterai di baris teratas agar langsung terlihat. Hotspot sudah ada
+        // di kotak koneksi.
         list.add(BATTERY);
         for (int i = CALCULATOR.ordinal(); i <= POWER.ordinal(); i++) {
             if (values()[i] != BATTERY) list.add(values()[i]);
@@ -115,9 +115,10 @@ enum Item {
                 }
             }
         }
-        // Pengaturan lama belum punya tombol hotspot: ditambahkan sekali saja.
-        if (!Prefs.is(c, "tilesHotspot", false)) {
-            if (!list.contains(HOTSPOT)) list.add(Math.min(4, list.size()), HOTSPOT);
+        // Versi lalu menambahkan tombol hotspot kedua: disingkirkan sekali saja. Pengguna
+        // tetap bisa memasangnya lagi lewat Atur tombol.
+        if (!Prefs.is(c, "tilesSingle", false)) {
+            list.remove(HOTSPOT);
             save(c, list);
         }
         return list;
@@ -127,6 +128,6 @@ enum Item {
         StringBuilder out = new StringBuilder();
         for (Item item : list) out.append(item.name()).append(',');
         Prefs.of(c).edit().putString("tiles", out.toString())
-                .putBoolean("tilesHotspot", true).apply();
+                .putBoolean("tilesSingle", true).apply();
     }
 }

@@ -40,7 +40,13 @@ import java.util.concurrent.Executors;
 class Island {
     static final String MODE = "capMode", TOP = "capTop", WIDTH = "capWidth",
             ON_MUSIC = "capMusic", HUG_MUSIC = "capHug", ON_TIMER = "capTimer",
-            NOTIFY = "notifyMode", CHARGING = "chargeShow", TIMER_END = "timerEnd";
+            NOTIFY = "notifyMode", CHARGING = "chargeShow", TIMER_END = "timerEnd",
+            READ = "noteRead", SPEED = "noteSpeed", SWIPE = "swipeClose";
+
+    /** Lama notifikasi dibaca sesudah terbuka penuh: 2 sampai 10 detik. */
+    static long readMillis(Context c) {
+        return (2 + Math.max(0, Math.min(8, Prefs.of(c).getInt(READ, 2)))) * 1000L;
+    }
     /** Pilihan mode kapsul. */
     static final int ALWAYS = 0, HIDDEN = 1, OFF = 2;
     /** Pilihan tempat notifikasi. */
@@ -556,7 +562,8 @@ class Island {
 
     private void schedule(int kind) {
         handler.removeCallbacks(autoClose);
-        handler.postDelayed(autoClose, kind == NOTICE ? 8000 : kind == CHARGE ? 4800
+        long notice = (view == null ? 0 : view.opening()) + readMillis(service);
+        handler.postDelayed(autoClose, kind == NOTICE ? notice : kind == CHARGE ? 4800
                 : kind == MUSIC ? 20000 : 7000);
     }
 
@@ -574,20 +581,34 @@ class Island {
         CapsuleView target = view;
         int kind = target.card();
         if (kind == NONE) return;
-        target.close(() -> {
-            if (view != target) return;
-            Frost.disable(target);
-            size(target.hugWidth(), target.hugHeight());
-            if (kind == CHARGE && SystemClock.elapsedRealtime() < chargeUntil + 3000) {
-                // Bentuk akhirnya sama dengan bentuk kecil, jadi disambung tanpa gerak.
-                chargeUntil = SystemClock.elapsedRealtime() + 3000;
-                target.hug(CHARGE, false);
-            }
-            update();
-            // Tidak ada yang perlu ditampilkan lagi.
-            if (view == target && target.hug() == NONE && target.card() == NONE
-                    && pending == NONE) remove();
-        });
+        target.close(() -> closed(target, kind));
+    }
+
+    private void closed(CapsuleView target, int kind) {
+        if (view != target) return;
+        Frost.disable(target);
+        size(target.hugWidth(), target.hugHeight());
+        if (kind == CHARGE && SystemClock.elapsedRealtime() < chargeUntil + 3000) {
+            // Bentuk akhirnya sama dengan bentuk kecil, jadi disambung tanpa gerak.
+            chargeUntil = SystemClock.elapsedRealtime() + 3000;
+            target.hug(CHARGE, false);
+        }
+        update();
+        // Tidak ada yang perlu ditampilkan lagi.
+        if (view == target && target.hug() == NONE && target.card() == NONE
+                && pending == NONE) remove();
+    }
+
+    /** Notifikasi dilempar dengan jari: langsung hilang tanpa animasi air. */
+    void thrown(CapsuleView target) {
+        if (view != target || pending != NONE) return;
+        handler.removeCallbacks(autoClose);
+        releaseKeyboard();
+        int kind = target.card();
+        if (kind == NONE) return;
+        Log.i("ControlCenter", "notifikasi kapsul dilempar");
+        target.vanish();
+        closed(target, kind);
     }
 
     /** Sentuhan di luar kartu. Notifikasi dibiarkan agar tidak hilang tanpa sengaja. */

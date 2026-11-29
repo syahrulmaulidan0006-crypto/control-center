@@ -43,12 +43,15 @@ import rikka.shizuku.Shizuku;
 /** Halaman status dan pengaturan. */
 public class MainActivity extends Activity {
     private static final int MUTED = 0xFFC4CBE8, GOOD = 0xFF37D98A, BAD = 0xFFFF6B5E;
+    private static final String COVER_AUTO = "barCoverAuto";
     private static final String[] TABS = {"Beranda", "Tampilan", "Notifikasi", "Lanjutan"};
     private static final int[] TAB_ICONS = {R.drawable.ic_home, R.drawable.ic_dark,
             R.drawable.ic_notifications, R.drawable.ic_settings};
     private LinearLayout root, bar;
     private ScrollView scroll;
     private int tab;
+    /** Halaman Atur Cepat sedang dibuka di atas tab Beranda. */
+    private boolean quick;
     /** Benar saat berpindah tab, sehingga kartunya muncul berurutan. */
     private boolean entering = true;
     private final Shizuku.OnRequestPermissionResultListener result = (code, grant) -> build();
@@ -56,7 +59,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) tab = state.getInt("tab");
+        if (state != null) {
+            tab = state.getInt("tab");
+            quick = state.getBoolean("quick");
+        }
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackground(new Backdrop());
@@ -92,6 +98,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
+        out.putBoolean("quick", quick);
     }
 
     @Override protected void onDestroy() {
@@ -100,16 +107,31 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (quick) quickPage(false);
+        else super.onBackPressed();
+    }
+
+    private void quickPage(boolean open) {
+        quick = open;
+        entering = true;
+        build();
+        scroll.scrollTo(0, 0);
+    }
+
     private void build() {
         if (root == null) return;
         root.removeAllViews();
         Glass.load(this);
         tabs();
-        TextView head = label(tab == 0 ? "Control Center" : TABS[tab], 30, Color.WHITE);
+        TextView head = label(quick ? "Atur Cepat" : tab == 0 ? "Control Center" : TABS[tab],
+                30, Color.WHITE);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setPadding(dp(4), 0, 0, dp(6));
         root.addView(head);
-        if (tab == 0) home();
+        if (quick) quickSettings();
+        else if (tab == 0) home();
         else if (tab == 1) looks();
         else if (tab == 2) notices();
         else advanced();
@@ -141,8 +163,9 @@ public class MainActivity extends Activity {
             item.addView(name);
             item.setContentDescription("Tab " + TABS[i]);
             item.setOnClickListener(v -> {
-                if (tab == index) { scroll.smoothScrollTo(0, 0); return; }
+                if (tab == index && !quick) { scroll.smoothScrollTo(0, 0); return; }
                 Haptic.tick(this);
+                quick = false;
                 tab = index;
                 entering = true;
                 build();
@@ -189,6 +212,7 @@ public class MainActivity extends Activity {
         row(broken == 0 ? "Semua siap" : broken + " hal perlu diperbaiki", broken == 0
                 ? "Geser dari atas layar untuk memakai Control Center"
                 : "Ketuk kartu bertitik merah di bawah", broken == 0 ? GOOD : BAD, () -> { });
+        quickButton();
 
         // Yang bermasalah diletakkan paling atas.
         title("Status layanan", 18);
@@ -313,21 +337,7 @@ public class MainActivity extends Activity {
 
     private void notices() {
         note("Popup terakhir: " + Diag.read(this));
-        button("Tes notifikasi sekarang", this::test);
-        title("Notifikasi tampil di", 18);
-        int where = Island.notifyMode(this);
-        choice("Notifikasi tampil di", Island.NOTIFY, where,
-                "Kapsul kamera", "Popup kaca", "Bawaan HP");
-        note(where == Island.NOTIFY_CAPSULE
-                ? "Notifikasi turun dari kamera seperti tetesan air. Bila mode kapsul Mati, "
-                        + "dipakai popup kaca."
-                : where == Island.NOTIFY_POPUP ? "Popup kaca meluncur dari atas."
-                : "Aplikasi ini tidak menampilkan popup. Pusat notifikasi tetap bekerja.");
-        if (where == Island.NOTIFY_SYSTEM && Settings.Global.getInt(getContentResolver(),
-                "heads_up_notifications_enabled", 1) != 1) {
-            button("Popup bawaan masih dimatikan. Nyalakan kembali (Shizuku)",
-                    () -> headsUp(true));
-        }
+        button("Tampilan, lama dibaca, dan geser ada di Atur Cepat", () -> quickPage(true));
         title("Suara", 18);
         toggle("Suara notifikasi", "sound", true);
         toggle("Getar saat ada notifikasi", "vibrate", true);
@@ -356,16 +366,6 @@ public class MainActivity extends Activity {
                 "removeNative", true);
         note("Popup bawaan bisa terlihat sekejap, dan notifikasinya hilang dari panel "
                 + "bawaan. Salinannya ada di pusat notifikasi kita.");
-
-        title("Rekam layar", 18);
-        boolean silent = recordsSilently();
-        button(silent ? "Tampilkan lagi jendela izin rekam (Shizuku)"
-                : "Hilangkan jendela izin saat merekam (Shizuku)", () -> recordConsent(!silent));
-        note(silent ? "Jendela \"Mulai merekam\" sudah dihilangkan. Aplikasi ini bisa mulai "
-                + "merekam layar tanpa bertanya lagi."
-                : "Cukup sekali, dengan Shizuku aktif. Setelahnya aplikasi ini bisa mulai "
-                + "merekam layar tanpa bertanya, dan bisa dikembalikan kapan saja. Perlu "
-                + "diulang bila aplikasi dihapus. Sebagian HP mengabaikannya.");
 
         title("Mode koneksi", 18);
         boolean b = Prefs.is(this, "modeB", false);
@@ -534,7 +534,7 @@ public class MainActivity extends Activity {
         nm.notify((int) (System.currentTimeMillis() % 100000), new Notification.Builder(this, "tes")
                 .setSmallIcon(R.drawable.ic_bell).setContentTitle("Tes popup")
                 .setContentText("Popup Control Center berfungsi").addExtras(extra).build());
-        root.postDelayed(this::build, 1200);
+        root.postDelayed(this::rebuildHere, 1200);
     }
 
     private void headsUp(boolean on) {
@@ -547,7 +547,7 @@ public class MainActivity extends Activity {
         }
         Shell.run(this, shell -> shell.toggle("headsup", on), ok -> {
             if (!ok) Toast.makeText(this, "Tidak didukung di HP ini", Toast.LENGTH_SHORT).show();
-            root.postDelayed(this::build, 400);
+            root.postDelayed(this::rebuildHere, 400);
         });
     }
 
@@ -562,21 +562,265 @@ public class MainActivity extends Activity {
     }
 
     private void recordConsent(boolean silent) {
-        if (!Shell.ready()) {
-            Toast.makeText(this, "Jalankan dan izinkan Shizuku dahulu", Toast.LENGTH_LONG).show();
-            try {
-                if (Shizuku.pingBinder()) Shizuku.requestPermission(2);
-            } catch (Throwable ignored) { }
-            return;
-        }
+        if (!shizuku()) return;
         Shell.run(this, shell -> shell.toggle("record_consent", silent), ok -> {
             boolean worked = ok && recordsSilently() == silent;
             Log.i("ControlCenter", "izin rekam diam " + silent + ": " + worked);
             if (!worked) {
                 Toast.makeText(this, "Tidak didukung di HP ini", Toast.LENGTH_LONG).show();
             }
-            root.postDelayed(this::build, 400);
+            root.postDelayed(this::rebuildHere, 400);
         });
+    }
+
+    /** Tombol besar di Beranda menuju halaman pengaturan yang sering dipakai. */
+    private void quickButton() {
+        LinearLayout c = card();
+        c.setPadding(dp(18), dp(20), dp(18), dp(20));
+        c.setBackground(new Glass(this, 28, Theme.alpha(Theme.accent(this), 0xD9)));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_mixer);
+        icon.setColorFilter(Theme.onAccent(this));
+        c.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(14), 0, 0, 0);
+        TextView name = label("Atur Cepat", 19, Theme.onAccent(this));
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        words.addView(name);
+        words.addView(label("Ikon status bar, notifikasi, dan izin", 13,
+                Theme.onAccent(this)));
+        c.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        c.setContentDescription("Buka Atur Cepat");
+        c.setOnClickListener(v -> {
+            Haptic.tick(this);
+            quickPage(true);
+        });
+        Motion.press(c);
+    }
+
+    private void quickSettings() {
+        button("Kembali ke Beranda", () -> quickPage(false));
+        title("1. Ikon status bar", 20);
+        statusIcons();
+        title("2. Notifikasi", 20);
+        notificationBasics();
+        title("3. Izin (cukup sekali, lewat Shizuku)", 20);
+        permissionCard();
+    }
+
+    private void statusIcons() {
+        boolean on = IconBar.on(this);
+        switchCard("Ganti ikon status bar", on, () -> statusBar(!IconBar.on(this)));
+        note("Sinyal, Wi-Fi, baterai, dan tanda lain di kanan atas diganti gaya control "
+                + "center. Jam dan ikon notifikasi di kiri tetap bawaan.");
+        if (!on) return;
+        note("Penting: matikan fitur ini dulu sebelum menghapus atau memasang ulang aplikasi, "
+                + "agar ikon bawaan kembali.");
+        title("Gaya baterai", 16);
+        choice("Gaya baterai", IconBar.BATTERY, Prefs.of(this).getInt(IconBar.BATTERY, 0),
+                "Angka di dalam", "Persen di luar");
+        note("Dipakai di status bar dan di baris atas control center.");
+        title("Warna ikon", 16);
+        choice("Warna ikon", IconBar.COLOR, Prefs.of(this).getInt(IconBar.COLOR, IconBar.AUTO),
+                "Otomatis", "Putih", "Hitam");
+        note(Build.VERSION.SDK_INT >= 30
+                ? "Otomatis: hitam di layar terang, putih di layar gelap."
+                : "Otomatis memerlukan Android 11; pilih Putih atau Hitam.");
+        toggle("Lencana berwarna", IconBar.BADGES, true);
+        note("Pesawat, Bluetooth, hotspot, dan hemat baterai dalam lingkaran berwarna. "
+                + "Dimatikan: ikon polos.");
+        toggle("Ikon bawaan masih terlihat? Mode tutup", IconBar.COVER, false);
+        note("Menutup ikon bawaan dengan tambalan sewarna latar. Pakai bila ikon terlihat "
+                + "dobel.");
+        offset("Geser kiri atau kanan", IconBar.X, 60, 30);
+        offset("Geser atas atau bawah", IconBar.Y, 16, 8);
+        note("Paskan dengan lengkung layar HP-mu.");
+        offset("Ukuran ikon", IconBar.SIZE, 80, 40);
+    }
+
+    /** Penggeser dengan angka relatif terhadap bawaan, atau persen untuk ukuran. */
+    private void offset(String title, String key, int max, int middle) {
+        LinearLayout c = card();
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.NO_GRAVITY);
+        int now = Prefs.of(this).getInt(key, middle);
+        java.util.function.IntFunction<String> text = v -> title + ": "
+                + (key.equals(IconBar.SIZE) ? (60 + v) + "%"
+                : v == middle ? "bawaan" : (v > middle ? "+" : "") + (v - middle));
+        TextView name = label(text.apply(now), 15, Color.WHITE);
+        c.addView(name);
+        slider(c, title, max, now,
+                value -> name.setText(text.apply(value)),
+                value -> {
+                    Prefs.of(this).edit().putInt(key, value).commit();
+                    refreshService();
+                });
+    }
+
+    /** Menyalakan atau mematikan penggantian ikon status bar. */
+    private void statusBar(boolean on) {
+        if (!on) {
+            Prefs.of(this).edit().putBoolean(IconBar.ON, false).commit();
+            if (!IconBar.restoreNative(this)) {
+                toast("Izin hilang: ikon bawaan belum kembali. Ketuk Izinkan semua.");
+            }
+            applied();
+            return;
+        }
+        if (!running()) {
+            toast("Nyalakan dulu layanan Control Center di Beranda");
+            return;
+        }
+        if (IconBar.permitted(this)) {
+            turnOnBar(false);
+        } else if (Shell.ready()) {
+            IconBar.grant(this, ok -> {
+                if (!ok) toast(refused());
+                turnOnBar(!ok);
+            });
+        } else {
+            turnOnBar(true);
+        }
+    }
+
+    private void turnOnBar(boolean cover) {
+        Prefs.of(this).edit().putBoolean(IconBar.ON, true).commit();
+        if (cover) {
+            if (!Prefs.is(this, IconBar.COVER, false)) {
+                Prefs.of(this).edit().putBoolean(IconBar.COVER, true)
+                        .putBoolean(COVER_AUTO, true).commit();
+            }
+            toast("Belum diizinkan lewat Shizuku: dipakai mode tutup");
+        } else {
+            uncover();
+        }
+        applied();
+    }
+
+    /** Mode tutup yang dinyalakan sendiri karena belum diizinkan, kini tidak diperlukan. */
+    private void uncover() {
+        if (!Prefs.is(this, COVER_AUTO, false)) return;
+        Prefs.of(this).edit().putBoolean(IconBar.COVER, false).remove(COVER_AUTO).commit();
+    }
+
+    private void applied() {
+        refreshService();
+        root.post(this::rebuildHere);
+    }
+
+    private static String refused() {
+        return "Izin ditolak. Di Xiaomi, nyalakan \"Debugging USB (Setelan keamanan)\" "
+                + "lalu coba lagi.";
+    }
+
+    private void notificationBasics() {
+        int where = Island.notifyMode(this);
+        title("Tampil sebagai", 16);
+        choice("Tampil sebagai", Island.NOTIFY, where, "Kapsul", "Popup", "Bawaan HP");
+        note(where == Island.NOTIFY_CAPSULE
+                ? "Turun dari kamera seperti tetesan air. Bila mode kapsul Mati, dipakai popup."
+                : where == Island.NOTIFY_POPUP ? "Popup kaca meluncur dari atas."
+                : "Aplikasi ini tidak menampilkan popup. Pusat notifikasi tetap bekerja.");
+        if (where == Island.NOTIFY_SYSTEM) {
+            if (Settings.Global.getInt(getContentResolver(),
+                    "heads_up_notifications_enabled", 1) != 1) {
+                button("Popup bawaan masih dimatikan. Nyalakan kembali (Shizuku)",
+                        () -> headsUp(true));
+            }
+        } else {
+            readTime();
+            note("Dihitung setelah kartunya terbuka penuh. Selagi disentuh tidak menutup.");
+            if (where == Island.NOTIFY_CAPSULE && Island.mode(this) != Island.OFF) {
+                title("Kecepatan animasi kapsul", 16);
+                choice("Kecepatan animasi", Island.SPEED,
+                        Prefs.of(this).getInt(Island.SPEED, 0), "Halus", "Cepat");
+                note("Bentuk gerakannya sama; Cepat selesai dalam sekitar 1,2 detik.");
+            }
+            toggle("Geser untuk menutup", Island.SWIPE, true);
+            note("Lempar kartu ke atas, kiri, atau kanan. Notifikasinya tetap tersimpan.");
+        }
+        button("Coba tampilkan notifikasi", this::test);
+    }
+
+    private void readTime() {
+        LinearLayout c = card();
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.NO_GRAVITY);
+        int now = (int) (Island.readMillis(this) / 1000) - 2;
+        TextView name = label("Lama dibaca: " + (now + 2) + " detik", 15, Color.WHITE);
+        c.addView(name);
+        slider(c, "Lama dibaca", 8, now,
+                value -> name.setText("Lama dibaca: " + (value + 2) + " detik"),
+                value -> {
+                    Prefs.of(this).edit().putInt(Island.READ, value).commit();
+                    refreshService();
+                });
+    }
+
+    private void permissionCard() {
+        boolean secure = IconBar.permitted(this), silent = recordsSilently();
+        row("Ikon status bar dan hemat baterai", secure ? "Sudah diizinkan"
+                : "Belum diizinkan", secure ? GOOD : BAD, () -> { });
+        row("Rekam layar tanpa jendela izin", silent ? "Sudah diizinkan" : "Belum diizinkan",
+                silent ? GOOD : BAD, () -> { });
+        if (!secure || !silent) button("Izinkan semua", this::allowAll);
+        note("Cukup sekali dengan aplikasi Shizuku aktif; sesudahnya tetap berlaku walau "
+                + "Shizuku mati. Perlu diulang bila aplikasi dihapus. Dengan izin rekam, "
+                + "aplikasi ini bisa mulai merekam layar tanpa bertanya.");
+        button("Kembalikan semua seperti semula", this::restoreAll);
+        note("Mematikan ikon status bar, memunculkan ikon bawaan, dan menampilkan lagi "
+                + "jendela izin rekam. Cadangan lewat komputer: adb shell settings delete "
+                + "secure icon_blacklist");
+    }
+
+    /** Memastikan Shizuku siap; bila belum, memintanya. */
+    private boolean shizuku() {
+        if (Shell.ready()) return true;
+        toast("Jalankan dan izinkan Shizuku dahulu, lalu ketuk lagi");
+        try {
+            if (Shizuku.pingBinder()) Shizuku.requestPermission(2);
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    private void allowAll() {
+        if (!shizuku()) return;
+        IconBar.grant(this, ok -> {
+            Log.i("ControlCenter", "izin pengaturan sistem: " + ok);
+            if (!ok) toast(refused());
+            else uncover();
+            if (!recordsSilently()) recordConsent(true);
+            applied();
+        });
+    }
+
+    private void restoreAll() {
+        Prefs.of(this).edit().putBoolean(IconBar.ON, false).commit();
+        boolean icons = IconBar.restoreNative(this);
+        Log.i("ControlCenter", "kembalikan semua: ikon " + icons);
+        if (!icons) toast("Ikon bawaan belum kembali. Izinkan lewat Shizuku lalu coba lagi.");
+        if (recordsSilently()) recordConsent(false);
+        else if (icons) toast("Sudah dikembalikan");
+        applied();
+    }
+
+    private void switchCard(String name, boolean on, Runnable click) {
+        LinearLayout c = card();
+        c.addView(label(name, 15, Color.WHITE), new LinearLayout.LayoutParams(0, -2, 1));
+        GlassSwitch s = new GlassSwitch(this, Theme.accent(this), on);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(54), dp(31));
+        p.leftMargin = dp(12);
+        c.addView(s, p);
+        c.setContentDescription(name + (on ? ", nyala" : ", mati"));
+        c.setOnClickListener(v -> {
+            Haptic.click(this);
+            click.run();
+        });
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     private void mode(boolean b) {
@@ -793,7 +1037,8 @@ public class MainActivity extends Activity {
             Haptic.click(this);
             s.setOn(on);
             c.setContentDescription(name + (on ? ", nyala" : ", mati"));
-            if (key.equals("leftSwipe") || key.equals("noSwipeLand") || key.equals("sound")
+            if (key.equals(IconBar.BADGES) || key.equals(IconBar.COVER)
+                    || key.equals(Island.SWIPE) || key.equals("leftSwipe") || key.equals("noSwipeLand") || key.equals("sound")
                     || key.equals("muteNative") || key.equals("vibrate")
                     || key.equals(Island.ON_MUSIC) || key.equals(Island.HUG_MUSIC)
                     || key.equals(Island.ON_TIMER) || key.equals(Lyrics.KEY)

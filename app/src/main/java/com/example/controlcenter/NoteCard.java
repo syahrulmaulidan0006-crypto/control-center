@@ -22,6 +22,10 @@ class NoteCard extends LinearLayout {
     private float downX, downY;
     private boolean swiping;
     boolean rightOnly;
+    /** Boleh juga dilempar ke atas (popup). */
+    boolean free;
+    private boolean upward, flying;
+    private float baseY;
     /** Bagian dari lebar kartu yang harus dilewati agar dianggap dibuang. */
     static final float FAR = 0.38f;
     /** Dipanggil tiap kartu berpindah ke samping. */
@@ -188,14 +192,22 @@ class NoteCard extends LinearLayout {
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (flying) return true;
         track(e);
         return swiping;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (flying) return true;
         track(e);
         int a = e.getActionMasked();
         float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+        if (a == MotionEvent.ACTION_MOVE && swiping && upward) {
+            float to = Math.min(0, baseY + dy);
+            setTranslationY(to);
+            setAlpha(1 - Math.min(0.5f, -to / Math.max(1, getHeight()) * 0.5f));
+            return true;
+        }
         if (a == MotionEvent.ACTION_MOVE && swiping) {
             if (rightOnly) dx = Math.max(0, dx);
             setTranslationX(dx);
@@ -204,6 +216,25 @@ class NoteCard extends LinearLayout {
             return true;
         }
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            if (swiping && upward) {
+                velocity.computeCurrentVelocity(1000);
+                float speed = velocity.getYVelocity();
+                boolean gone = a == MotionEvent.ACTION_UP && speed < dp(500)
+                        && (-dy > getHeight() * 0.3f || speed < -dp(700) && dy < -dp(12));
+                swiping = false;
+                if (held != null) held.accept(false);
+                if (gone && dismiss != null) {
+                    flying = true;
+                    animate().translationY(-(getBottom() + getHeight())).alpha(0)
+                            .setStartDelay(0).setDuration(240)
+                            .setInterpolator(
+                                    new android.view.animation.DecelerateInterpolator(1.2f))
+                            .setUpdateListener(null).withEndAction(dismiss).start();
+                } else {
+                    settle();
+                }
+                return true;
+            }
             if (swiping) {
                 velocity.computeCurrentVelocity(1000);
                 if (rightOnly) dx = Math.max(0, dx);
@@ -216,11 +247,10 @@ class NoteCard extends LinearLayout {
                 swiping = false;
                 if (held != null) held.accept(false);
                 if (gone && dismiss != null) {
+                    flying = true;
                     fly(Math.signum(dx), Math.abs(speed));
                 } else {
-                    animate().translationX(0).alpha(1).setStartDelay(0).setDuration(340)
-                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
-                            .setUpdateListener(x -> { if (shift != null) shift.run(); }).start();
+                    settle();
                 }
                 return true;
             }
@@ -234,6 +264,14 @@ class NoteCard extends LinearLayout {
             }
         }
         return super.onTouchEvent(e);
+    }
+
+    /** Kembali ke tempatnya setelah digeser setengah jalan. */
+    private void settle() {
+        animate().translationX(0).translationY(0).alpha(1).scaleX(1).scaleY(1)
+                .setStartDelay(0).setDuration(340)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
+                .setUpdateListener(x -> { if (shift != null) shift.run(); }).start();
     }
 
     /** Kartu terbang keluar secepat jentikan jari, baru kemudian dibuang. */
@@ -250,6 +288,7 @@ class NoteCard extends LinearLayout {
 
     /** Kartu sedikit mengecil selagi disentuh. */
     private void touchFeel(int action) {
+        if (swiping || flying) return;
         float scale = action == MotionEvent.ACTION_DOWN ? 0.975f : 1;
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
                 || action == MotionEvent.ACTION_CANCEL) {
@@ -268,6 +307,7 @@ class NoteCard extends LinearLayout {
             downX = e.getRawX();
             downY = e.getRawY();
             swiping = false;
+            upward = false;
             if (velocity == null) velocity = VelocityTracker.obtain();
             velocity.clear();
         }
@@ -280,8 +320,21 @@ class NoteCard extends LinearLayout {
             float dx = Math.abs(e.getRawX() - downX), dy = Math.abs(e.getRawY() - downY);
             // Di pusat notifikasi, geser ke kiri dipakai untuk pindah halaman.
             if (rightOnly && e.getRawX() < downX) return;
-            if (dx > ViewConfiguration.get(getContext()).getScaledTouchSlop() && dx > dy * 1.3f) {
+            int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            boolean up = free && e.getRawY() < downY && dy > slop && dy > dx * 1.1f;
+            if (up || dx > slop && dx > dy * 1.3f) {
                 swiping = true;
+                upward = up;
+                if (free) {
+                    // Animasi masuk dihentikan: kartu langsung mengikuti jari.
+                    animate().cancel();
+                    animate().setUpdateListener(null);
+                    setScaleX(1);
+                    setScaleY(1);
+                    setAlpha(1);
+                    if (!up) setTranslationY(0);
+                    baseY = getTranslationY();
+                }
                 if (held != null) held.accept(true);
                 getParent().requestDisallowInterceptTouchEvent(true);
             }

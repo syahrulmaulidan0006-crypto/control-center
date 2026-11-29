@@ -15,6 +15,7 @@ import android.hardware.HardwareBuffer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -55,11 +56,25 @@ final class Frost {
     private static final Map<View, Follower> followed = new WeakHashMap<>();
 
     /** Memotret layar; done selalu dipanggil, berhasil atau tidak. */
+    /** Saat potret kecil terakhir untuk warna status bar, dan saat potret kaca terakhir. */
+    private static long sampledAt, askedAt;
+
+    static void sampled() { sampledAt = SystemClock.uptimeMillis(); }
+
+    static long shotAt() { return askedAt; }
+
     static void capture(AccessibilityService service, Runnable done) {
         if (Build.VERSION.SDK_INT < 30 || !Prefs.is(service, "frost", true)) {
             if (done != null) done.run();
             return;
         }
+        // Sistem menolak dua potret yang terlalu rapat.
+        long wait = sampledAt + 380 - SystemClock.uptimeMillis();
+        if (wait > 0) {
+            main.postDelayed(() -> capture(service, done), wait);
+            return;
+        }
+        askedAt = SystemClock.uptimeMillis();
         float clear = PopupGlass.clearness(service) / 100f;
         boolean liquid = PopupGlass.chosen(service) == PopupGlass.LIQUID;
         android.util.DisplayMetrics screen = new android.util.DisplayMetrics();

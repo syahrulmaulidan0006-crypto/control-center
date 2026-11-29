@@ -20,7 +20,12 @@ class Banner extends FrameLayout {
         card = new NoteCard(service, note, 0x990E1430);
         card.setBackground(new PopupGlass(service, PopupGlass.chosen(service)));
         card.setOnClickListener(v -> { Notes.open(service, note); leave(); });
-        card.gestures(this::leave, this::expand, this::leave);
+        if (Prefs.is(service, Island.SWIPE, true)) {
+            card.free = true;
+            card.gestures(this::thrown, this::expand, null);
+        } else {
+            card.gestures(null, this::expand, null);
+        }
         addView(card, new LayoutParams(-1, -2));
         // Disembunyikan sampai animasi masuk dimulai.
         card.setVisibility(INVISIBLE);
@@ -56,7 +61,8 @@ class Banner extends FrameLayout {
         card.setAlpha(0);
         card.animate().translationY(0).scaleX(1).scaleY(1).alpha(1).setDuration(460)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
-        postDelayed(timeout, 6500);
+        // Lama dibaca dihitung setelah kartunya tiba.
+        postDelayed(timeout, 460 + Island.readMillis(service));
     }
 
     void leave() {
@@ -71,13 +77,20 @@ class Banner extends FrameLayout {
                 .postDelayed(() -> service.removeBanner(this), 370);
     }
 
+    /** Dilempar dengan jari: sudah keluar layar, langsung dilepas. */
+    private void thrown() {
+        leaving = true;
+        removeCallbacks(timeout);
+        android.util.Log.i("ControlCenter", "popup dilempar");
+        service.removeBanner(this);
+    }
+
     /** Jangan tutup otomatis selagi disentuh atau sedang mengetik. */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         removeCallbacks(timeout);
-        if (!leaving && e.getActionMasked() == MotionEvent.ACTION_UP) {
-            postDelayed(timeout, typing ? 60000 : 5000);
-        } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            postDelayed(timeout, typing ? 60000 : 5000);
+        int a = e.getActionMasked();
+        if (!leaving && (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)) {
+            postDelayed(timeout, typing ? 60000 : Island.readMillis(service));
         }
         return super.dispatchTouchEvent(e);
     }
