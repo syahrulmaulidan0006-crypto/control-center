@@ -21,6 +21,21 @@ public class ShellService extends IShell.Stub {
                 // Izin merekam layar tanpa jendela persetujuan, hanya untuk aplikasi ini.
                 return exec("appops", "set", "com.example.controlcenter", "PROJECT_MEDIA",
                         on ? "allow" : "default");
+            case "secure":
+                // Izin menulis pengaturan sistem, hanya untuk aplikasi ini.
+                return exec("pm", on ? "grant" : "revoke", "com.example.controlcenter",
+                        "android.permission.WRITE_SECURE_SETTINGS");
+            case "overlay":
+                return exec("appops", "set", "com.example.controlcenter",
+                        "SYSTEM_ALERT_WINDOW", on ? "allow" : "default");
+            case "battery":
+                String value = on ? "1" : "0";
+                int done = exec("settings", "put", "global", "low_power", value);
+                if (!on) exec("settings", "put", "global", "low_power_sticky", "0");
+                if ("xiaomi".equalsIgnoreCase(android.os.Build.MANUFACTURER)) {
+                    exec("settings", "put", "system", "POWER_SAVE_MODE_OPEN", value);
+                }
+                return done;
             case "wifi": return exec("svc", "wifi", word);
             case "data": return exec("svc", "data", word);
             case "nfc": return exec("svc", "nfc", word);

@@ -5,6 +5,9 @@ import android.app.UiModeManager;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.util.Log;
 import android.content.res.Configuration;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -143,7 +146,7 @@ class Controls {
                 else service.pickRecord();
                 break;
             case QR: app("com.xiaomi.scanner", "com.google.ar.lens"); break;
-            case BATTERY: launch(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)); break;
+            case BATTERY: saver(); break;
             case SETTINGS: launch(new Intent(Settings.ACTION_SETTINGS)); break;
             case SCREENSHOT:
                 service.closePanel();
@@ -202,6 +205,51 @@ class Controls {
                 launch(fallback);
             }
         });
+    }
+
+    /**
+     * Penghemat baterai dinyalakan langsung bila sudah diizinkan sekali lewat Shizuku;
+     * selain itu membuka menunya.
+     */
+    private void saver() {
+        boolean next = !isOn(Item.BATTERY);
+        Intent menu = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        boolean direct = IconBar.permitted(service), shell = Shell.ready();
+        if (!direct && !shell) {
+            toast("Izinkan sekali di Atur Cepat agar bisa langsung dinyalakan");
+            launch(menu);
+            return;
+        }
+        Intent battery = service.registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (next && battery != null
+                && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) {
+            toast("Penghemat baterai tidak bisa dinyalakan saat mengisi daya");
+            return;
+        }
+        if (direct) {
+            try {
+                Settings.Global.putInt(service.getContentResolver(), "low_power", next ? 1 : 0);
+                if (!next) {
+                    Settings.Global.putInt(service.getContentResolver(), "low_power_sticky", 0);
+                }
+            } catch (RuntimeException e) {
+                Log.w("ControlCenter", "hemat baterai gagal ditulis: " + e);
+            }
+        }
+        // Shizuku juga menulis kunci tambahan yang dipakai sebagian HP Xiaomi.
+        if (shell) {
+            if (!direct) IconBar.grant(service, ok -> { });
+            Shell.run(service, s -> s.toggle("battery", next), ok -> { });
+        }
+        handler.postDelayed(() -> {
+            boolean worked = isOn(Item.BATTERY) == next;
+            Log.i("ControlCenter", "hemat baterai " + next + ": " + worked);
+            if (!worked) {
+                toast("HP ini menolak, buka menunya");
+                launch(menu);
+            }
+        }, 1500);
     }
 
     private static final int AWAKE_TIME = 30 * 60 * 1000;

@@ -83,6 +83,52 @@ class CapsuleView extends FrameLayout {
 
     int card() { return card; }
 
+    /** Percepatan animasi notifikasi: 1 untuk pilihan Halus. */
+    private float openRate = 1, closeRate = 1;
+    /** Geseran kartu notifikasi oleh jari, dalam piksel. */
+    private float dragX, dragY;
+    /** 0 diam, 1 menyamping, 2 ke atas. */
+    private int axis;
+    private boolean swipeable, flying;
+    private float startX, startY;
+    private android.view.VelocityTracker velocity;
+    private android.animation.ValueAnimator motion;
+
+    /** Sisa waktu animasi buka dalam milidetik. */
+    long opening() {
+        if (card != Island.NOTICE) return 0;
+        return Math.max(0, Math.round((1.75f / openRate - since(cardAt)) * 1000));
+    }
+
+    private float openedFor() { return since(cardAt) * openRate; }
+
+    private float closingFor() { return closeAt == 0 ? -1 : since(closeAt) * closeRate; }
+
+    private void still() {
+        if (motion != null) {
+            motion.removeAllListeners();
+            motion.cancel();
+            motion = null;
+        }
+        flying = false;
+        axis = 0;
+        dragX = dragY = 0;
+        if (face != null) face.setAlpha(1);
+    }
+
+    /** Kartu disingkirkan seketika, tanpa animasi tutup. */
+    void vanish() {
+        still();
+        if (face != null) removeView(face);
+        face = null;
+        card = Island.NONE;
+        closeAt = 0;
+        closed = null;
+        if (behind != null) behind.setVisibility(GONE);
+        invalidate();
+        kick();
+    }
+
     /** Dipasang sebelum kartu pertama dibuka. */
     void skin(CapGlass glassSkin, View wall) {
         skin = glassSkin;
@@ -152,7 +198,13 @@ class CapsuleView extends FrameLayout {
     }
 
     void open(int kind, Face content) {
+        still();
         if (face != null) removeView(face);
+        boolean fast = kind == Island.NOTICE
+                && Prefs.of(getContext()).getInt(Island.SPEED, 0) == 1;
+        openRate = fast ? 1.75f / 1.2f : 1;
+        closeRate = fast ? 1.95f / 1.2f : 1;
+        swipeable = kind == Island.NOTICE && Prefs.is(getContext(), Island.SWIPE, true);
         card = kind;
         face = content;
         closed = null;
@@ -210,8 +262,9 @@ class CapsuleView extends FrameLayout {
         }
         if (hug != Island.NONE && hugAt != 0 && since(hugAt) < 1.4f) moving = true;
         if (card != Island.NONE) {
-            float t = since(cardAt), c = closeAt == 0 ? -1 : since(closeAt);
+            float t = openedFor(), c = closingFor();
             if (c >= closeTime()) {
+                still();
                 removeView(face);
                 face = null;
                 card = Island.NONE;
@@ -245,6 +298,7 @@ class CapsuleView extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        still();
         removeCallbacks(frame);
         scheduled = false;
         super.onDetachedFromWindow();
@@ -254,11 +308,17 @@ class CapsuleView extends FrameLayout {
 
     @Override protected void onDraw(Canvas c) {
         if (card != Island.NONE) {
-            float t = since(cardAt), k = closeAt == 0 ? -1 : since(closeAt);
+            float t = openedFor(), k = closingFor();
+            boolean moved = dragX != 0 || dragY != 0;
+            if (moved) {
+                c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * fade()));
+                c.translate(dragX, dragY);
+            }
             if (card == Island.NOTICE) drop(c, t, k);
             else flow(c, t, k);
+            if (moved) c.restore();
             if (behind != null) {
-                behind.setAlpha(clear);
+                behind.setAlpha(clear * fade());
                 behind.setVisibility(clear > 0.01f ? VISIBLE : GONE);
             }
         }
@@ -401,6 +461,8 @@ class CapsuleView extends FrameLayout {
             global.reset();
             transformMatrixToGlobal(global);
             if (global.invert(place)) {
+                // Latar kaca tetap sejajar dengan layar walau kartunya digeser.
+                place.preTranslate(-dragX, -dragY);
                 place.preScale(skin.screenWidth / (float) skin.card.getWidth(),
                         skin.screenHeight / (float) skin.card.getHeight());
             }
@@ -502,6 +564,7 @@ class CapsuleView extends FrameLayout {
     /** Isi kartu hanya terlihat di dalam bentuk kartunya. */
     @Override protected boolean drawChild(Canvas c, View child, long time) {
         c.save();
+        c.translate(dragX, dragY);
         pixels();
         c.clipPath(clip);
         boolean more = super.drawChild(c, child, time);
@@ -516,15 +579,114 @@ class CapsuleView extends FrameLayout {
         return super.dispatchTouchEvent(e);
     }
 
-    /** Geser ke atas menutup kartu, juga bila dimulai di atas tombol. */
+    /** Kartu memudar semakin jauh digeser. */
+    private float fade() {
+        if (dragX == 0 && dragY == 0) return 1;
+        float far = Math.max(Math.abs(dragX) / Math.max(1, getWidth()),
+                Math.abs(dragY) / Math.max(1, getHeight()));
+        return 1 - clamp(far) * (flying ? 1 : 0.6f);
+    }
+
+    private void moved() {
+        if (face != null) face.setAlpha(fade());
+        invalidate();
+    }
+
+    /** Mulai menggeser bila jari bergerak menyamping atau ke atas. */
+    private boolean dragStarts(MotionEvent e) {
+        if (!swipeable || card != Island.NOTICE || flying || island.typing()) return false;
+        float dx = e.getRawX() - startX, dy = e.getRawY() - startY;
+        if (Math.abs(dx) > slop * 1.5f && Math.abs(dx) > Math.abs(dy) * 1.2f) axis = 1;
+        else if (-dy > slop * 1.5f && -dy > Math.abs(dx)) axis = 2;
+        else return false;
+        if (motion != null) {
+            motion.removeAllListeners();
+            motion.cancel();
+            motion = null;
+        }
+        return true;
+    }
+
+    private void watch(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            startX = e.getRawX();
+            startY = e.getRawY();
+            if (!flying) axis = 0;
+            if (velocity == null) velocity = android.view.VelocityTracker.obtain();
+            velocity.clear();
+        }
+        if (velocity == null) return;
+        MotionEvent raw = MotionEvent.obtain(e);
+        raw.setLocation(e.getRawX(), e.getRawY());
+        velocity.addMovement(raw);
+        raw.recycle();
+    }
+
+    private void drag(MotionEvent e) {
+        int a = e.getActionMasked();
+        float dx = e.getRawX() - startX, dy = e.getRawY() - startY;
+        if (a == MotionEvent.ACTION_MOVE) {
+            dragX = axis == 1 ? dx : 0;
+            dragY = axis == 2 ? Math.min(0, dy) : 0;
+            moved();
+            return;
+        }
+        if (a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL) return;
+        float density = getResources().getDisplayMetrics().density;
+        velocity.computeCurrentVelocity(1000);
+        float speed = axis == 1 ? velocity.getXVelocity() : velocity.getYVelocity();
+        float along = axis == 1 ? dragX : dragY;
+        // Jentikan membuang kartu bila searah; jentikan balik membatalkan.
+        boolean flick = Math.abs(speed) > 700 * density && speed * along > 0
+                && Math.abs(along) > 12 * density;
+        boolean back = Math.abs(speed) > 500 * density && speed * along < 0;
+        boolean far = Math.abs(along) > (axis == 1 ? 100 : 45) * u;
+        boolean away = a == MotionEvent.ACTION_UP && !back && (far || flick);
+        axis = 0;
+        float toX = away && along == dragX && dragX != 0 ? Math.signum(dragX) * getWidth() : 0;
+        float toY = away && dragY != 0 ? -getHeight() : 0;
+        slide(toX, toY, away);
+    }
+
+    private void slide(float toX, float toY, boolean away) {
+        float fromX = dragX, fromY = dragY;
+        flying = away;
+        motion = android.animation.ValueAnimator.ofFloat(0, 1);
+        motion.setDuration(away ? 260 : 340);
+        motion.setInterpolator(away ? new android.view.animation.DecelerateInterpolator(1.3f)
+                : new android.view.animation.OvershootInterpolator(1.1f));
+        motion.addUpdateListener(x -> {
+            float v = (float) x.getAnimatedValue();
+            dragX = mix(fromX, toX, v);
+            dragY = mix(fromY, toY, v);
+            moved();
+        });
+        motion.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                motion = null;
+                if (away) island.thrown(CapsuleView.this);
+            }
+        });
+        motion.start();
+    }
+
+    /** Geser ke samping atau atas membuang kartu, juga bila dimulai di atas tombol. */
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             downX = e.getX();
             downY = e.getY();
         }
-        // Selagi kartunya menutup, tombol di dalamnya tidak lagi menerima sentuhan.
+        watch(e);
+        if (flying) return true;
+        if (card == Island.NOTICE && swipeable) {
+            if (e.getActionMasked() == MotionEvent.ACTION_MOVE && dragStarts(e)) return true;
+            // Selagi menutup, tombol di dalamnya tidak lagi menerima sentuhan.
+            return closeAt != 0;
+        }
         if (closeAt != 0 && card != Island.NONE) return true;
-        return card != Island.NONE && e.getActionMasked() == MotionEvent.ACTION_MOVE
+        // Notifikasi dengan geser dimatikan tidak ditutup lewat geseran.
+        return card != Island.NONE && card != Island.NOTICE
+                && e.getActionMasked() == MotionEvent.ACTION_MOVE
                 && downY - e.getY() > slop * 3 && downY - e.getY() > Math.abs(e.getX() - downX);
     }
 
@@ -542,9 +704,19 @@ class CapsuleView extends FrameLayout {
             if (hug != Island.NONE) island.hugTouch(this, e);
             return true;
         }
+        watch(e);
+        if (flying) return true;
+        if (axis != 0) {
+            drag(e);
+            return true;
+        }
+        if (a == MotionEvent.ACTION_MOVE && dragStarts(e)) {
+            drag(e);
+            return true;
+        }
         if (a != MotionEvent.ACTION_UP || closeAt != 0) return true;
         if (downY - e.getY() > slop * 3) {
-            island.closeCard();
+            if (card != Island.NOTICE) island.closeCard();
         } else if (Math.hypot(e.getX() - downX, e.getY() - downY) < slop * 2) {
             if (!glass.contains(e.getX(), e.getY())) island.outside();
             else if (!face.tapped()) island.closeCard();

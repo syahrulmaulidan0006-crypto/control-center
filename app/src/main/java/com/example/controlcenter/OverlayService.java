@@ -55,6 +55,8 @@ public class OverlayService extends AccessibilityService {
             removePanel();
             removeHandles();
             showHandles();
+            // Dipasang sebelum kapsul agar kapsul tetap berada di atasnya.
+            if (icons != null) icons.sync();
             if (island != null) island.reset();
         }
     };
@@ -74,6 +76,11 @@ public class OverlayService extends AccessibilityService {
     };
 
     private Island island;
+    private IconBar icons;
+
+    private void iconsCovered() {
+        if (icons != null) icons.covered(panel != null || charging != null);
+    }
 
     /** Panel atau popup sedang tampil, jadi kapsul menyingkir. */
     boolean busy() { return panel != null || banner != null || charging != null; }
@@ -144,6 +151,7 @@ public class OverlayService extends AccessibilityService {
         try { wm.addView(view, lp); }
         catch (RuntimeException e) { return; }
         charging = view;
+        iconsCovered();
         android.util.Log.i("ControlCenter", "animasi cas: " + level);
         islandRefresh();
         view.play(plugged -> {
@@ -156,6 +164,7 @@ public class OverlayService extends AccessibilityService {
         ChargeView old = charging;
         charging = null;
         if (old != null && old.isAttachedToWindow()) wm.removeView(old);
+        iconsCovered();
         islandRefresh();
     }
 
@@ -260,6 +269,7 @@ public class OverlayService extends AccessibilityService {
         String now = event.getPackageName() + "/" + event.getClassName();
         if (now.equals(front)) return;
         front = now;
+        if (icons != null) icons.soon();
         if (island != null) island.thaw();
         if (banner instanceof Banner && !((Banner) banner).typing()
                 && Frost.enabled(banner)) {
@@ -300,6 +310,8 @@ public class OverlayService extends AccessibilityService {
         } else {
             registerReceiver(power, plugged);
         }
+        icons = new IconBar(this);
+        icons.sync();
         island = new Island(this);
         island.start();
         android.service.notification.NotificationListenerService.requestRebind(
@@ -337,6 +349,9 @@ public class OverlayService extends AccessibilityService {
             unregisterReceiver(power);
         }
         instance = null;
+        // Layanan dimatikan: ikon bawaan harus kembali.
+        if (icons != null) icons.stop();
+        icons = null;
         if (island != null) island.stop();
         island = null;
         capturing = false;
@@ -353,12 +368,22 @@ public class OverlayService extends AccessibilityService {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         if (handle == null) return;
-        if (island != null) island.resized();
         // Perubahan mode gelap tidak perlu menutup panel.
-        if (handle.getTag().equals(config.orientation)) return;
+        if (handle.getTag().equals(config.orientation)) {
+            if (island != null) island.resized();
+            if (icons != null) icons.soon();
+            return;
+        }
         removePanel();
         removeHandles();
         showHandles();
+        if (icons != null) icons.sync();
+        if (island != null) island.reset();
+    }
+
+    @Override public boolean onUnbind(Intent intent) {
+        if (icons != null) IconBar.restoreNative(this);
+        return super.onUnbind(intent);
     }
 
     private void showHandles() {
@@ -524,7 +549,8 @@ public class OverlayService extends AccessibilityService {
         panel.setProgress(0);
         deck.fade(0);
         wm.addView(deck, panelParams);
-        // Kapsul langsung menyingkir.
+        // Kapsul dan ikon status langsung menyingkir.
+        iconsCovered();
         islandRefresh();
     }
 
@@ -738,5 +764,6 @@ public class OverlayService extends AccessibilityService {
         deck = null;
         panel = null;
         islandRefresh();
+        iconsCovered();
     }
 }
