@@ -215,8 +215,10 @@ class IconBar {
 
     /**
      * Jendela aksesibilitas berada di atas status bar sehingga tidak tahu apakah status bar
-     * sedang disembunyikan. Pengintai ini memakai izin "tampil di atas aplikasi lain".
-     * Tanpa izin itu, ikon disembunyikan saat layar mendatar saja.
+     * sedang disembunyikan. Pengintai ini memakai izin "tampil di atas aplikasi lain":
+     * jendela selebar satu piksel yang selalu diletakkan sistem di bawah status bar, jadi
+     * naik ke puncak layar ketika status bar hilang. Tanpa izin itu, ikon disembunyikan saat
+     * layar mendatar saja.
      */
     @SuppressWarnings("deprecation")
     private void addProbe(BarView target, Display display) {
@@ -227,23 +229,29 @@ class IconBar {
                     ? service.createDisplayContext(display).createWindowContext(type, null)
                     : service.getApplicationContext();
             View made = new View(context);
+            // Setiap perpindahan atau perubahan inset langsung diperiksa.
+            made.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> target.look());
             if (Build.VERSION.SDK_INT >= 30) {
                 made.setOnApplyWindowInsetsListener((v, insets) -> {
-                    target.full(!insets.isVisible(WindowInsets.Type.statusBars()));
+                    v.post(target::look);
                     return insets;
                 });
             } else {
-                made.setOnSystemUiVisibilityChangeListener(flags ->
-                        target.full((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0));
+                made.setOnSystemUiVisibilityChangeListener(flags -> target.look());
             }
-            WindowManager.LayoutParams p = new WindowManager.LayoutParams(1, 1, type,
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(1,
+                    WindowManager.LayoutParams.MATCH_PARENT, type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                     PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.LEFT;
-            if (Build.VERSION.SDK_INT >= 30) p.setFitInsetsTypes(0);
+            // Sepenuhnya tembus, agar sentuhan di bawahnya tidak pernah dihalangi.
+            p.alpha = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                p.setFitInsetsTypes(WindowInsets.Type.statusBars());
+                p.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
             probeWindows = context.getSystemService(WindowManager.class);
             probeWindows.addView(made, p);
             probe = made;

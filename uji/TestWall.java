@@ -14,6 +14,12 @@ public class TestWall extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(new Wall(this));
+        if (getIntent().getBooleanExtra("imersif", false)) {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
     }
 
     private static class Wall extends View {

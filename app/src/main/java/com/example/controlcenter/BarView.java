@@ -68,7 +68,24 @@ class BarView extends StatusRow {
         return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
-    void full(boolean value) {
+    /** Apakah status bar sedang disembunyikan aplikasi di depan. */
+    void look() {
+        if (probe == null) {
+            full(getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+            return;
+        }
+        if (!probe.isAttachedToWindow() || probe.getHeight() == 0) return;
+        int[] at = new int[2];
+        probe.getLocationOnScreen(at);
+        boolean gone = at[1] <= 0;
+        if (Build.VERSION.SDK_INT >= 30 && probe.getRootWindowInsets() != null) {
+            gone |= !probe.getRootWindowInsets().isVisible(WindowInsets.Type.statusBars());
+        }
+        full(gone);
+    }
+
+    private void full(boolean value) {
         if (full == value) return;
         full = value;
         Log.i("ControlCenter", "ikon bar layar penuh: " + value);
@@ -103,12 +120,7 @@ class BarView extends StatusRow {
         // Dipanggil juga oleh pembuat kelas induk, sebelum bagian ini siap.
         if (extras == null) return;
         Context c = getContext();
-        if (probe == null) {
-            full(c.getResources().getConfiguration().orientation
-                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
-        } else if (Build.VERSION.SDK_INT >= 30 && probe.getRootWindowInsets() != null) {
-            full(!probe.getRootWindowInsets().isVisible(WindowInsets.Type.statusBars()));
-        }
+        look();
         rotation.want = wantRotation;
         try {
             alarm.want = c.getSystemService(AlarmManager.class).getNextAlarmClock() != null;

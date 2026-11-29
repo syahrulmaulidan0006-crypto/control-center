@@ -382,7 +382,8 @@ class StatusRow extends View {
         paint.setColor(Theme.alpha(ink, 0x80));
         c.drawRoundRect(right - 2 * d, mid - 2.5f * d, right, mid + 2.5f * d, d, d, paint);
         RectF body = new RectF(right - 30 * d, mid - 7 * d, right - 3 * d, mid + 7 * d);
-        paint.setColor(Theme.alpha(ink, 0x59));
+        // Dengan angka di dalam, bagian kosong dibuat lebih pekat agar angkanya terbaca.
+        paint.setColor(Theme.alpha(ink, inside ? 0x8C : 0x59));
         c.drawRoundRect(body, 4.5f * d, 4.5f * d, paint);
         paint.setColor(color);
         c.save();
@@ -448,29 +449,22 @@ class StatusRow extends View {
         float bolt = charging ? 5.5f * d : 0;
         float cx = body.centerX() - bolt / 2;
         float base = mid - (digits.descent() + digits.ascent()) / 2;
-        float edge = body.left + body.width() * fill / 100f;
-        // Terang di atas isian gelap, gelap di atas isian terang.
-        boolean light = Color.luminance(color) > 0.35f;
-        for (int side = 0; side < 2; side++) {
-            int tone = side == 0 ? light ? 0xFF111318 : 0xFFFFFFFF : ink;
-            c.save();
-            if (side == 0) c.clipRect(body.left, body.top, edge, body.bottom);
-            else c.clipRect(edge, body.top, body.right, body.bottom);
-            digits.setColor(tone);
-            c.drawText(value, cx, base, digits);
-            if (charging) {
-                float x = cx + digits.measureText(value) / 2 + 3 * d;
-                Path mark = new Path();
-                mark.moveTo(x + d, mid - 4.5f * d);
-                mark.lineTo(x - 2.4f * d, mid + 0.7f * d);
-                mark.lineTo(x - 0.2f * d, mid + 0.7f * d);
-                mark.lineTo(x - d, mid + 4.5f * d);
-                mark.lineTo(x + 2.4f * d, mid - 0.7f * d);
-                mark.lineTo(x + 0.2f * d, mid - 0.7f * d);
-                mark.close();
-                c.drawPath(mark, digits);
-            }
-            c.restore();
+        // Satu warna untuk seluruh angka: gelap, kecuali di atas isian yang gelap.
+        boolean dark = ink == 0xFFFFFFFF || color == YELLOW || color == CHARGE
+                || Color.luminance(color) > 0.35f;
+        digits.setColor(dark ? 0xFF111318 : 0xFFFFFFFF);
+        c.drawText(value, cx, base, digits);
+        if (charging) {
+            float x = cx + digits.measureText(value) / 2 + 3 * d;
+            Path mark = new Path();
+            mark.moveTo(x + d, mid - 4.5f * d);
+            mark.lineTo(x - 2.4f * d, mid + 0.7f * d);
+            mark.lineTo(x - 0.2f * d, mid + 0.7f * d);
+            mark.lineTo(x - d, mid + 4.5f * d);
+            mark.lineTo(x + 2.4f * d, mid - 0.7f * d);
+            mark.lineTo(x + 0.2f * d, mid - 0.7f * d);
+            mark.close();
+            c.drawPath(mark, digits);
         }
     }
 

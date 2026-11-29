@@ -50,8 +50,8 @@ PY
 lihat() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; python3 -I $PWD/cari.py "$1"; }
 ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; return 1; }
 naik() { for n in 1 2 3 4; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
-cepat() { rumah; adb shell am start -n $P/.MainActivity >/dev/null; sleep 4; naik
-  XY=$(lihat "Buka Atur Cepat"); if [ -n "$XY" ]; then sleep 2; adb shell input tap $XY; sleep 3; else naik; fi; }
+cepat() { rumah; app
+  XY=$(lihat "Buka Atur Cepat"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; sleep 3; }; }
 for S in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $S 1; done
 adb shell cmd uimode night no
 lepas
@@ -129,8 +129,14 @@ deret baterai b1.png b2.png b3.png b4.png b5.png b6.png
 
 tanda layar-penuh
 cek overlay "appops get $P SYSTEM_ALERT_WINDOW"
-dinding; sleep 3; besar penuh; atas penuh_a
-app; sleep 3; atas penuh_kembali
+app; sleep 3; tanda masuk-penuh; dinding; atas penuh_a; sleep 4; atas penuh_b
+tanda keluar-penuh; app; atas penuh_kembali
+# Layar penuh cara imersif, seperti game tegak.
+tanda imersif
+adb shell am start -n $P/.TestWall -f 0x10008000 --ez imersif true >/dev/null; sleep 5; atas imersif
+rumah; sleep 2; atas imersif_keluar
+# Tanpa izin layar penuh: hanya layar mendatar yang menyembunyikan.
+tanda penuh-selesai
 adb shell settings put system accelerometer_rotation 0; app; adb shell settings put system user_rotation 1; sleep 5; besar mendatar; adb shell settings put system user_rotation 0; sleep 4; atas tegak
 
 tanda hemat-ketuk
@@ -194,7 +200,7 @@ dinding; for i in 1 2 3 4 5; do kirim --ei notif $i; adb shell input swipe 700 3
 
 tanda kembalikan
 shizuku
-cepat; naik; besar qc_akhir
+cepat; besar qc_akhir
 ketuk "Kembalikan semua"; sleep 6; besar sesudah_kembalikan
 cek daftar "settings get secure icon_blacklist"
 cek rekam "appops get $P PROJECT_MEDIA"
