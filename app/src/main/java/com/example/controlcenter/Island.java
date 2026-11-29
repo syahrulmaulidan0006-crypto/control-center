@@ -124,6 +124,21 @@ class Island {
     /** Periksa lagi sesaat kemudian, setelah pemutar musik sempat berubah. */
     void soon() { handler.postDelayed(this::refresh, 250); }
 
+    /** Ukuran layar atau huruf diubah: kapsul dipasang ulang dengan ukuran yang baru. */
+    void resized() {
+        if (view != null && Math.abs(view.u - unit()) > 0.01f) remove();
+        refresh();
+    }
+
+    /** Piksel per satuan desain: kartu selebar layar, kecuali di layar yang sangat lebar. */
+    private float unit() {
+        DisplayMetrics screen = new DisplayMetrics();
+        service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)
+                .getRealMetrics(screen);
+        return Math.min(Math.min(screen.widthPixels, screen.heightPixels) / 390f,
+                service.getResources().getDisplayMetrics().density * 1.15f);
+    }
+
     /** Hapus tanpa animasi, misalnya karena posisinya diubah di pengaturan. */
     void reset() {
         remove();
@@ -390,8 +405,7 @@ class Island {
 
     private boolean add() {
         DisplayMetrics screen = service.getResources().getDisplayMetrics();
-        float unit = Math.min(Math.min(screen.widthPixels, screen.heightPixels) / 390f,
-                screen.density * 1.15f);
+        float unit = unit();
         int offset = Math.round(Prefs.of(service).getInt(TOP, 0) * screen.density);
         Glass.load(service);
         CapsuleView made = new CapsuleView(service, this, camera(unit, offset), unit);
@@ -433,7 +447,10 @@ class Island {
             if (view != target || mine != attempt || pending != kind) return;
             pending = NONE;
             // Potret belum selesai diolah: kartunya memakai isian biasa.
-            if (target.skin() == null) target.skin(new CapGlass(service), null);
+            if (target.skin() == null) {
+                Log.i("ControlCenter", "kaca kapsul tidak sempat");
+                target.skin(new CapGlass(service), null);
+            }
             Face face = kind == MUSIC ? new MusicFace(service, target.u, this)
                     : kind == CHARGE ? new ChargeFace(service, target.u, this)
                     : kind == NOTICE ? new NoticeFace(service, target.u, this, note)
@@ -448,6 +465,8 @@ class Island {
             show.run();
             return;
         }
+        // Kaca milik kartu sebelumnya tidak dipakai lagi.
+        target.skin(null, null);
         // Sesudah potret siap, gambarnya diburamkan dulu di luar utas utama.
         int[] used = new int[1];
         Runnable paintThen = () -> {
@@ -499,7 +518,8 @@ class Island {
             used[0] = Frost.generation();
             Frost.capture(service, paintThen);
         }
-        handler.postDelayed(show, 900);
+        // Di HP yang sedang sibuk (misalnya baru dicolok) potretnya bisa agak lama.
+        handler.postDelayed(show, 1800);
     }
 
     /** Jendela latar buram yang tidak menerima sentuhan, tepat di bawah kapsul. */

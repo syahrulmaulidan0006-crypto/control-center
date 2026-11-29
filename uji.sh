@@ -45,48 +45,26 @@ lagu() { kirim --es judul "'$1'" --es penyanyi "'$2'" --ei panjang $3 --ei posis
 for S in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $S 1; done
 lepas; kirim --ei gaya 0; atur notifyMode 0
 
-tanda lirik-bawaan
-# Sakelar lirik sengaja tidak disentuh: harus menyala sendiri.
-dinding; lagu Yellow Coldplay 269 40; sleep 2; rekam recbuka 5; tap $KAPSUL; sleep 0.25; shot buka1; cetak recbuka; sleep 3; besar lirik1; sleep 5; besar lirik2
-rekam recgerak 4; cetak recgerak
-adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 8; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky|percentile"
 tanda tombol
-tap 540 587; sleep 1; besar jeda; sleep 3; besar jeda2
+dinding; lagu Yellow Coldplay 269 40; sleep 2; tap $KAPSUL; sleep 3.5; tap 540 587; sleep 1; besar jeda; sleep 3; besar jeda2
 tap 540 587; sleep 1; tap 785 476; sleep 1.5; besar geser; sleep 3; besar geser2
-tap $LUAR; sleep 2; tap $KAPSUL; sleep 2.5; tap 734 587; sleep 0.8; tap 346 587; sleep 0.8; tap 175 288; sleep 1
-rekam rectutup 4; tap $LUAR; cetak rectutup; besar tutup1
-tap $KAPSUL; sleep 2.5; adb shell input swipe 540 500 540 100 200; sleep 2; shot geseratas
-tap $KAPSUL; sleep 24; shot tutupsendiri
-
-tanda lirik-judul-berantakan
-lagu "Coldplay - Yellow (Official Video)" "Coldplay - Topic" 269 60; sleep 2; tap $KAPSUL; sleep 6; besar berantakan; tap $LUAR; sleep 2
-tanda lirik-lagu-pengguna
-lagu "Kau Rumahku" "raissa anggiani" 275 105; sleep 2; tap $KAPSUL; sleep 8; besar punyaku; sleep 6; besar punyaku2; tap $LUAR; sleep 2
-tanda lirik-indonesia
-lagu "Hati-Hati di Jalan" "Tulus" 242 60; sleep 2; tap $KAPSUL; sleep 6; besar tulus; tap $LUAR; sleep 2
-tanda lirik-tidak-ada
-lagu "Qzxv Wplk Nrtm" "Hjkq Zzvb" 200 20; sleep 2; tap $KAPSUL; sleep 12; besar takada; tap 737 393; sleep 0.5; besar carilagi; sleep 8; tap $LUAR; sleep 2
-tanda lirik-gagal-sambung
-adb shell svc wifi disable; adb shell svc data disable; sleep 4
-lagu "Fix You" "Coldplay" 295 40; sleep 2; tap $KAPSUL; sleep 5; besar gagal
-adb shell svc wifi enable; adb shell svc data enable; sleep 12; tap $LUAR; sleep 2; tap $KAPSUL; sleep 2.5; tap 737 393; sleep 8; besar cobalagi; tap $LUAR; sleep 2
-tanda lirik-dimatikan
-saklar lyrics false; tap $KAPSUL; sleep 3; besar mati; tap 737 362; sleep 7; besar dinyalakan; tap $LUAR; sleep 2
-
-tanda gaya
-lagu Yellow Coldplay 269 40; sleep 2
-for G in 0 1; do for B in 0 1; do
-  atur capStyle $G; atur capBack $B; dinding; sleep 1.5; tap $KAPSUL; sleep 3.5; besar musik$G$B; tap $LUAR; sleep 2
-  dinding; kirim --ei notif $G$B; sleep 3.2; besar notif$G$B; sleep 7.5
-  atur chargeShow 0; dinding; lepas; colok; sleep 2.8; besar cas$G$B; sleep 6; adb shell dumpsys battery unplug; sleep 2
-done; done
-tanda buram-lemah-kuat
-atur capStyle 0; atur capBack 1; atur capStrength 0; dinding; tap $KAPSUL; sleep 3.5; besar lemah; tap $LUAR; sleep 2
-atur capStrength 100; dinding; tap $KAPSUL; sleep 3.5; besar kuat; tap $LUAR; sleep 2; atur capStrength 60
-tanda latar-ikut-buram
-saklar capBehind true; dinding; sleep 1.5; rekam reclatar 5; tap $KAPSUL; sleep 3.5; besar latarmusik; tap $LUAR; cetak reclatar; sleep 1.5; shot latarhilang
-dinding; kirim --ei notif 40; sleep 3.2; besar latarnotif; tap 540 1600; sleep 1.5; besar latarluar; sleep 7; shot latarhabis
-saklar capBehind false; atur capBack 0
+tap 175 288; sleep 1.5; shot sampul; tap $LUAR; sleep 2
+tanda gagal-sambung
+adb shell svc wifi disable; adb shell svc data disable; sleep 6; adb shell cmd statusbar collapse; sleep 6
+dinding; lagu "Fix You" "Coldplay" 295 40; sleep 3; tap $KAPSUL; sleep 6; besar gagal
+adb shell svc wifi enable; adb shell svc data enable; sleep 15; tap 737 393; sleep 9; besar cobalagi; tap $LUAR; sleep 2
+tanda cas-berulang
+atur chargeShow 0
+for G in 0 1; do for B in 0 1; do atur capStyle $G; atur capBack $B; dinding; lepas; sleep 1; colok; sleep 3.5; besar cas$G$B; sleep 7; adb shell dumpsys battery unplug; sleep 2; done; done
+atur capStyle 0; atur capBack 0
+dinding; lepas; colok; sleep 3.5; besar casulang; sleep 7; lepas; colok; sleep 3.5; besar casulang2; sleep 7; adb shell dumpsys battery unplug; sleep 2; atur chargeShow 2
+tanda ukuran-layar-berubah
+lagu Yellow Coldplay 269 40; sleep 2; dinding; sleep 1.5; tap $KAPSUL; sleep 3.5; tap $LUAR; sleep 2
+adb shell wm size 720x1600; adb shell wm density 320; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 3; dinding; sleep 2; besar hphug; tap 360 30; sleep 4; besar hpku; tap 360 1200; sleep 2
+dinding; kirim --ei notif 41; sleep 3.5; besar hpkunotif; sleep 8
+adb shell wm size reset; adb shell wm density reset; sleep 8; adb shell input keyevent KEYCODE_HOME; sleep 2; dinding; sleep 2; tap $KAPSUL; sleep 4; besar kembali; tap $LUAR; sleep 2
+tanda gerak
+dinding; tap $KAPSUL; sleep 4; rekam recgerak 5; cetak recgerak; tap $LUAR; sleep 2; rekam recbuka 5; tap $KAPSUL; sleep 4.5; cetak recbuka; rekam rectutup 4; tap $LUAR; cetak rectutup
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
 echo "=== CRASH ==="
