@@ -2,6 +2,8 @@ package com.example.controlcenter;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.AppOpsManager;
+import android.app.NotificationManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -30,17 +32,23 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Ikon status bar bagian kanan (sinyal, Wi-Fi, baterai, dan tanda lain) diganti dengan gaya
- * control center. Ikon bawaan disembunyikan lewat pengaturan sistem "icon_blacklist", atau
+ * Ikon status bar (kanan: sinyal, Wi-Fi, baterai, dan tanda lain; kiri: jam dan ikon
+ * notifikasi) diganti dengan gaya control center. Ikon bawaan disembunyikan lewat pengaturan sistem "icon_blacklist", atau
  * ditutup dengan tambalan sewarna bila HP mengabaikannya.
  */
 class IconBar {
     static final String ON = "barOn", BATTERY = "barBattery", COLOR = "barColor",
-            BADGES = "barBadges", COVER = "barCover", X = "barX", Y = "barY", SIZE = "barSize";
+            BADGES = "barBadges", COVER = "barCover", X = "barX2", Y = "barY", SIZE = "barSize",
+            LEFT = "barLeft", LEFT_X = "barLeftX", COVER_LEFT = "barCoverLeft";
+    /** Jarak terkecil dari tepi layar dalam dp, sama di kiri dan kanan. */
+    static final int EDGE = 17;
+    /** Nomor penyalaan HP saat ikon notifikasi bawaan disembunyikan. */
+    private static final String QUIET = "barNoteBoot";
     /** Pilihan warna ikon. */
     static final int AUTO = 0, WHITE = 1, BLACK = 2;
     private static final String HIDDEN = "barHidden", BEFORE = "barBefore", KEY = "icon_blacklist";
-    /** Nama ikon bagian kanan di Android dan sebagian MIUI; jam dan ikon notifikasi tidak ikut. */
+    private static final String CLOCK = "clock";
+    /** Nama ikon bagian kanan di Android dan sebagian MIUI. */
     private static final String[] SLOTS = {"mobile", "wifi", "airplane", "bluetooth", "hotspot",
             "battery", "alarm_clock", "zen", "volume", "mute", "vpn", "rotate", "location",
             "headset", "nfc", "cast", "data_saver", "speakerphone", "ethernet", "no_sim",
@@ -50,6 +58,41 @@ class IconBar {
 
     static boolean insideBattery(Context c) {
         return on(c) && Prefs.of(c).getInt(BATTERY, 0) == 0;
+    }
+
+    /** Jam dan ikon notifikasi hanya bisa diganti bila notifikasinya boleh dibaca. */
+    static boolean leftWanted(Context c) {
+        return on(c) && Prefs.is(c, LEFT, true) && c.getSystemService(NotificationManager.class)
+                .isNotificationListenerAccessGranted(
+                        new ComponentName(c, MusicListener.class));
+    }
+
+    private static int boot(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
+    }
+
+    /** Apakah ikon notifikasi bawaan sedang disembunyikan. Hilang saat HP dimulai ulang. */
+    static boolean quieted(Context c) {
+        return Prefs.of(c).getInt(QUIET, -1) == boot(c);
+    }
+
+    /**
+     * Menyembunyikan atau memunculkan ikon notifikasi bawaan lewat Shizuku. Hasil true bila
+     * keadaannya sudah sesuai permintaan.
+     */
+    static void quiet(Context c, boolean want, java.util.function.Consumer<Boolean> done) {
+        if (want == quieted(c)) {
+            done.accept(true);
+            return;
+        }
+        Context app = c.getApplicationContext();
+        Shell.run(app, shell -> shell.toggle("noticons", want), ok -> {
+            if (ok) {
+                Prefs.of(app).edit().putInt(QUIET, want ? boot(app) : -1).commit();
+                Log.i("ControlCenter", "ikon notifikasi bawaan disembunyikan: " + want);
+            }
+            done.accept(ok);
+        });
     }
 
     /** Izin menulis pengaturan sistem, diberikan sekali lewat Shizuku. */
@@ -102,12 +145,19 @@ class IconBar {
                 // Sisa dari pemasangan sebelumnya tidak dianggap pengaturan asli.
                 if (before.containsAll(Arrays.asList("mobile", "wifi", "battery", "zen"))) {
                     before.removeAll(Arrays.asList(SLOTS));
+                    before.remove(CLOCK);
                 }
                 // Dicatat lebih dulu supaya selalu bisa dikembalikan.
                 Prefs.of(c).edit().putString(BEFORE, String.join(",", before))
                         .putBoolean(HIDDEN, true).commit();
             }
-            if (list.addAll(Arrays.asList(SLOTS))) {
+            boolean changed = list.addAll(Arrays.asList(SLOTS));
+            if (leftWanted(c)) {
+                changed |= list.add(CLOCK);
+            } else if (!split(Prefs.of(c).getString(BEFORE, "")).contains(CLOCK)) {
+                changed |= list.remove(CLOCK);
+            }
+            if (changed) {
                 Settings.Secure.putString(c.getContentResolver(), KEY, String.join(",", list));
                 Log.i("ControlCenter", "ikon bawaan disembunyikan");
             }
@@ -140,6 +190,9 @@ class IconBar {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private BarView view;
+    private LeftBar left;
+    private boolean asking, stopped;
+    private int tries;
     /** Jendela sepiksel di bawah status bar, satu-satunya yang diberi tahu layar penuh. */
     private View probe;
     private WindowManager probeWindows;
@@ -150,6 +203,15 @@ class IconBar {
     /** Latar status bar diperiksa berkala untuk warna otomatis dan mode tutup. */
     private final Runnable watch = new Runnable() {
         @Override public void run() {
+            // Akses notifikasi baru diberikan atau dicabut: susun ulang.
+            if (leftWanted(service) != (left != null)) {
+                sync();
+                return;
+            }
+            // Shizuku bisa baru menyala belakangan, misalnya sesudah HP dimulai ulang.
+            if (left != null && !quieted(service) && tries < 3 && Shell.ready()) {
+                hushNative(true);
+            }
             sample();
             handler.postDelayed(this, 4000);
         }
@@ -165,15 +227,38 @@ class IconBar {
         remove();
         if (!on(service)) {
             restoreNative(service);
+            hushNative(false);
             return;
         }
         hideNative(service);
+        tries = 0;
+        hushNative(leftWanted(service));
         add();
     }
 
+    private void hushNative(boolean want) {
+        if (asking) return;
+        asking = true;
+        if (want && !quieted(service) && Shell.ready()) tries++;
+        quiet(service, want, ok -> {
+            asking = false;
+            if (stopped) return;
+            expose();
+            // Pengaturan berubah selagi menunggu Shizuku.
+            if (ok && want != leftWanted(service)) hushNative(!want);
+        });
+    }
+
+    /** Tambalan sisi kiri dipakai selama jam atau ikon bawaan masih terlihat. */
+    private void expose() {
+        if (left != null) left.exposed(!permitted(service) || !quieted(service));
+    }
+
     void stop() {
+        stopped = true;
         remove();
         restoreNative(service);
+        quiet(service, false, ok -> { });
         worker.shutdownNow();
     }
 
@@ -181,6 +266,7 @@ class IconBar {
     void covered(boolean value) {
         covered = value;
         if (view != null) view.covered(value);
+        if (left != null) left.invalidate();
         if (!value) soon();
     }
 
@@ -211,23 +297,44 @@ class IconBar {
         width = Math.max(Math.round(120 * density),
                 Math.min(width, Math.round(230 * density)));
         BarView made = new BarView(service, height, width);
-        WindowManager.LayoutParams p = service.params(width,
-                height + Math.round(16 * density),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-        p.gravity = Gravity.TOP | Gravity.RIGHT;
-        try { wm.addView(made, p); }
-        catch (RuntimeException e) {
-            Log.w("ControlCenter", "ikon bar gagal dipasang: " + e);
-            return;
-        }
+        if (!place(made, width, height, density, Gravity.RIGHT)) return;
         view = made;
+        if (leftWanted(service)) {
+            // Selebar sisi kiri kamera.
+            int room = Math.round(screen.widthPixels * 0.48f);
+            if (hole != null && !hole.isEmpty() && hole.width() < screen.widthPixels * 0.7f) {
+                room = hole.left - Math.round(3 * density);
+            }
+            room = Math.max(Math.round(120 * density),
+                    Math.min(room, Math.round(230 * density)));
+            LeftBar other = new LeftBar(service, height, room, made);
+            if (place(other, room, height, density, Gravity.LEFT)) {
+                left = other;
+                made.peer = other;
+                expose();
+                Log.i("ControlCenter", "sisi kiri dipasang: " + room + "x" + height);
+            }
+        }
         made.covered(covered);
         made.shown = this::soon;
         addProbe(made, display);
         Log.i("ControlCenter", "ikon bar dipasang: " + width + "x" + height);
         handler.postDelayed(watch, 500);
+    }
+
+    private boolean place(View made, int width, int height, float density, int side) {
+        WindowManager.LayoutParams p = service.params(width,
+                height + Math.round(16 * density),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        p.gravity = Gravity.TOP | side;
+        try { wm.addView(made, p); }
+        catch (RuntimeException e) {
+            Log.w("ControlCenter", "ikon bar gagal dipasang: " + e);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -287,11 +394,16 @@ class IconBar {
         BarView old = view;
         view = null;
         if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
+        LeftBar other = left;
+        left = null;
+        if (other != null && other.isAttachedToWindow()) wm.removeViewImmediate(other);
     }
 
     private void sample() {
         BarView target = view;
-        if (target == null || Build.VERSION.SDK_INT < 30 || !target.needsBackdrop()
+        LeftBar other = left;
+        if (target == null || Build.VERSION.SDK_INT < 30
+                || !target.needsBackdrop() && (other == null || !other.needsBackdrop())
                 || service.busy() || target.getWidth() == 0
                 || !service.getSystemService(PowerManager.class).isInteractive()) return;
         long now = SystemClock.uptimeMillis();
@@ -300,24 +412,31 @@ class IconBar {
         int[] at = new int[2];
         target.getLocationOnScreen(at);
         int from = at[0], to = at[0] + target.getWidth();
+        int[] side = new int[2];
+        if (other != null) other.getLocationOnScreen(side);
+        int begin = side[0], end = other == null ? 0 : side[0] + other.getWidth();
         Frost.sampled();
         try {
             service.takeScreenshot(Display.DEFAULT_DISPLAY, worker,
                     new AccessibilityService.TakeScreenshotCallback() {
                 @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
-                    int found = 0;
+                    int found = 0, near = 0;
                     try (HardwareBuffer buffer = result.getHardwareBuffer()) {
                         Bitmap hard = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
                         Bitmap full = hard.copy(Bitmap.Config.ARGB_8888, false);
                         hard.recycle();
                         found = median(full, from, to);
+                        near = median(full, begin, end);
                         full.recycle();
                     } catch (RuntimeException | OutOfMemoryError e) {
                         Log.w("ControlCenter", "warna status bar gagal dibaca: " + e);
                     }
-                    int color = found;
+                    int color = found, beside = near;
                     handler.post(() -> {
                         if (view == target && color != 0) target.backdrop(color);
+                        if (other != null && left == other && beside != 0) {
+                            other.backdrop(beside);
+                        }
                     });
                 }
 

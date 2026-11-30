@@ -15,9 +15,11 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Akses notifikasi: dipakai untuk sinkron musik, popup, pusat notifikasi, dan suara.
@@ -26,7 +28,7 @@ import java.util.Map;
  */
 public class MusicListener extends NotificationListenerService {
     private static MusicListener instance;
-    private static Runnable observer;
+    private static Runnable observer, badges;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> seen = new HashMap<>();
     private final Map<String, StatusBarNotification> held = new LinkedHashMap<>();
@@ -191,7 +193,10 @@ public class MusicListener extends NotificationListenerService {
     }
 
     private void changed() {
-        main.post(() -> { if (observer != null) observer.run(); });
+        main.post(() -> {
+            if (observer != null) observer.run();
+            if (badges != null) badges.run();
+        });
     }
 
     private static long hiddenCountdown;
@@ -216,6 +221,43 @@ public class MusicListener extends NotificationListenerService {
     static void observe(Runnable r) { observer = r; }
 
     static boolean connected() { return instance != null; }
+
+    /** Pendengar khusus ikon notifikasi di status bar. */
+    static void badges(Runnable r) { badges = r; }
+
+    /**
+     * Notifikasi yang ikonnya layak tampil di status bar, terbaru dahulu: termasuk yang
+     * sedang berjalan, tanpa yang sangat senyap dan tanpa ringkasan grup yang punya isi.
+     */
+    static List<StatusBarNotification> statusIcons() {
+        List<StatusBarNotification> out = new ArrayList<>();
+        if (instance == null) return out;
+        Map<String, StatusBarNotification> all = new LinkedHashMap<>(instance.held);
+        StatusBarNotification[] active = instance.active();
+        for (StatusBarNotification n : active) all.put(n.getKey(), n);
+        Set<String> filled = new HashSet<>();
+        for (StatusBarNotification n : all.values()) {
+            if ((n.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0) {
+                filled.add(n.getGroupKey());
+            }
+        }
+        RankingMap map = null;
+        try { map = instance.getCurrentRanking(); }
+        catch (RuntimeException ignored) { }
+        Ranking ranking = new Ranking();
+        for (StatusBarNotification n : all.values()) {
+            Notification v = n.getNotification();
+            if (n.getPackageName().equals(instance.getPackageName())
+                    && !v.extras.getBoolean("cc.tes")) continue;
+            if ((v.flags & Notification.FLAG_GROUP_SUMMARY) != 0
+                    && filled.contains(n.getGroupKey())) continue;
+            if (map != null && map.getRanking(n.getKey(), ranking)
+                    && ranking.getImportance() < NotificationManager.IMPORTANCE_LOW) continue;
+            out.add(n);
+        }
+        out.sort((a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        return out;
+    }
 
     /** Notifikasi yang tampil, terbaru dahulu. */
     static List<StatusBarNotification> list() {

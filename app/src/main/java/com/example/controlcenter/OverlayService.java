@@ -382,7 +382,10 @@ public class OverlayService extends AccessibilityService {
     }
 
     @Override public boolean onUnbind(Intent intent) {
-        if (icons != null) IconBar.restoreNative(this);
+        if (icons != null) {
+            IconBar.restoreNative(this);
+            IconBar.quiet(this, false, ok -> { });
+        }
         return super.onUnbind(intent);
     }
 

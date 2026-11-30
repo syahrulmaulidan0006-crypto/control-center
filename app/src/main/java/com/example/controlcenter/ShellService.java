@@ -25,6 +25,10 @@ public class ShellService extends IShell.Stub {
                 // Izin menulis pengaturan sistem, hanya untuk aplikasi ini.
                 return exec("pm", on ? "grant" : "revoke", "com.example.controlcenter",
                         "android.permission.WRITE_SECURE_SETTINGS");
+            case "noticons":
+                // Ikon notifikasi bawaan di status bar; kembali sendiri saat HP dimulai ulang.
+                return exec("cmd", "statusbar", "send-disable-flag",
+                        on ? "notification-icons" : "none");
             case "overlay":
                 return exec("appops", "set", "com.example.controlcenter",
                         "SYSTEM_ALERT_WINDOW", on ? "allow" : "default");

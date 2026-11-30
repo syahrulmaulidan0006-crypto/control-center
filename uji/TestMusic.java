@@ -75,6 +75,28 @@ public class TestMusic extends BroadcastReceiver {
                     .setPackage(context.getPackageName()));
             return;
         }
+        if (intent.hasExtra("ikon")) {
+            // Sejumlah notifikasi dengan ikon berbeda, untuk sisi kiri status bar.
+            android.app.NotificationManager nm =
+                    context.getSystemService(android.app.NotificationManager.class);
+            nm.createNotificationChannel(new android.app.NotificationChannel("uji", "Uji",
+                    android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            int[] res = {R.drawable.ic_bell, R.drawable.ic_moon, R.drawable.ic_bluetooth,
+                    R.drawable.ic_airplane, R.drawable.ic_hotspot};
+            android.os.Bundle extra = new android.os.Bundle();
+            extra.putBoolean("cc.tes", true);
+            for (int i = 0; i < res.length; i++) {
+                if (i >= intent.getIntExtra("ikon", 0)) {
+                    nm.cancel(100 + i);
+                    continue;
+                }
+                nm.notify(100 + i, new android.app.Notification.Builder(context, "uji")
+                        .setSmallIcon(res[i]).setContentTitle("Ikon " + i)
+                        .setContentText("Uji ikon").addExtras(extra)
+                        .setGroup("g" + i).build());
+            }
+            return;
+        }
         if (intent.hasExtra("notif")) {
             notice(context, intent.getIntExtra("notif", 0));
             return;

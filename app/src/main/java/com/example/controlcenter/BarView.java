@@ -32,6 +32,8 @@ class BarView extends StatusRow {
     private float tint = -1, shownAlpha = 1, scale;
     /** Dipanggil saat ikon kembali tampil. */
     Runnable shown;
+    /** Sisi kiri, yang mengikuti ukuran dan keadaan sisi ini. */
+    View peer;
 
     BarView(Context context, int height, int width) {
         super(context);
@@ -43,7 +45,7 @@ class BarView extends StatusRow {
         cover = Prefs.is(context, IconBar.COVER, false);
         int end = Math.max(dimen("status_bar_padding_end"),
                 dimen("rounded_corner_content_padding"));
-        if (end == 0) end = Math.round(8 * density);
+        end = Math.max(end, Math.round(IconBar.EDGE * density));
         // Geseran: 30 di tengah; makin besar makin ke kanan.
         padding = Math.max(0, end - (Prefs.of(context).getInt(IconBar.X, 30) - 30) * density);
         lift = (Prefs.of(context).getInt(IconBar.Y, 8) - 8) * density;
@@ -104,7 +106,13 @@ class BarView extends StatusRow {
             if (shown != null) shown.run();
         }
         invalidate();
+        if (peer != null) peer.invalidate();
     }
+
+    /** Layar penuh atau tertutup panel. */
+    boolean away() { return full || hidden; }
+
+    float scale() { return scale; }
 
     boolean needsBackdrop() { return !full && !hidden && (cover || colorMode == IconBar.AUTO); }
 
@@ -197,6 +205,7 @@ class BarView extends StatusRow {
         float largest = Math.min(density * size, barHeight / 18f);
         boolean spare = room / need(true) >= largest * 0.78f;
         float target = Math.min(largest, room / need(spare));
+        float last = scale;
         if (scale == 0) scale = target;
         if (Math.abs(target - scale) > 0.005f) {
             scale += (target - scale) * Math.min(1, seconds * 10);
@@ -205,6 +214,7 @@ class BarView extends StatusRow {
             scale = target;
         }
         d = scale;
+        if (peer != null && scale != last) peer.invalidate();
 
         if (shownAlpha < 1) {
             shownAlpha = Math.min(1, shownAlpha + seconds * 5);
