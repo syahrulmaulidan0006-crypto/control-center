@@ -204,10 +204,10 @@ rumah; app; ketuk "Tab Tes"; ketuk "=Coba Ikon status bar"; besar x1_dialog_bar;
 rumah; app; ketuk "Coba panel"; sleep 1; besar x3_coba_panel; sleep 6
 tab Tampilan; ketuk "Susun dan ubah ukuran"; sleep 8; besar x4_panel_tetap; tutup
 JEDA=2
-rumah; app; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Saklar Popup volume"; besar x5_saklar_mati
+rumah; app; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Popup volume, "; besar x5_saklar_mati
 echo "CEK mati-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
-ketuk "Tab Tes"; ketuk "=Coba Popup volume"; besar x6_volume_mati
-ketuk "Tab Beranda"; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Saklar Popup volume"; besar x7_saklar_nyala
+ketuk "Tab Tes"; ketuk "=Ulang Popup volume"; besar x6_volume_mati
+ketuk "Tab Beranda"; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Popup volume, "; besar x7_saklar_nyala
 echo "CEK nyala-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
 tab Notifikasi; ketuk "Aplikasi yang boleh muncul"; besar x8_aplikasi; ketuk "=Batal"
 ketuk "Coba notifikasi"; sleep 1; besar x9_coba_notif; sleep 6

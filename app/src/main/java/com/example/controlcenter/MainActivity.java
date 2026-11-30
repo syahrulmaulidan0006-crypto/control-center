@@ -13,6 +13,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.GradientDrawable;
@@ -279,13 +280,18 @@ public class MainActivity extends Activity {
         }), gap);
     }
 
-    private void put(String key, boolean value) {
-        Prefs.of(this).edit().putBoolean(key, value).commit();
-        refreshService();
-    }
+    private void put(String key, boolean value) { edit(e -> e.putBoolean(key, value)); }
 
-    private void put(String key, int value) {
-        Prefs.of(this).edit().putInt(key, value).commit();
+    private void put(String key, int value) { edit(e -> e.putInt(key, value)); }
+
+    /**
+     * Semua perubahan satu ketukan ditulis sekaligus, baru layanan diberi tahu. Menulis lagi
+     * selagi proses layanan membaca ulang dapat membuat perubahan itu hilang.
+     */
+    private void edit(java.util.function.Consumer<SharedPreferences.Editor> change) {
+        SharedPreferences.Editor e = Prefs.of(this).edit();
+        change.accept(e);
+        e.commit();
         refreshService();
     }
 
@@ -704,9 +710,12 @@ public class MainActivity extends Activity {
                 mode == Island.ALWAYS ? "Selalu tampil"
                         : mode == Island.HIDDEN ? "Sembunyi di kamera" : "Mati",
                 mode != Island.OFF, "kapsul", on -> {
-                    if (!on) put("capBefore", mode);
-                    put(Island.MODE, on ? Prefs.of(this).getInt("capBefore", Island.HIDDEN)
-                            : Island.OFF);
+                    int next = on ? Prefs.of(this).getInt("capBefore", Island.HIDDEN)
+                            : Island.OFF;
+                    edit(e -> {
+                        if (!on) e.putInt("capBefore", mode);
+                        e.putInt(Island.MODE, next);
+                    });
                     rebuild();
                 });
         int notify = Island.notifyMode(this);
@@ -715,10 +724,12 @@ public class MainActivity extends Activity {
                         : (notify == Island.NOTIFY_CAPSULE ? "Lewat kapsul, " : "Popup, ")
                         + Island.readMillis(this) / 1000 + " detik",
                 notify != Island.NOTIFY_SYSTEM, "notifikasi", on -> {
-                    if (!on) put("notifyBefore", notify);
-                    put(Island.NOTIFY, on
-                            ? Prefs.of(this).getInt("notifyBefore", Island.NOTIFY_POPUP)
-                            : Island.NOTIFY_SYSTEM);
+                    int next = on ? Prefs.of(this).getInt("notifyBefore", Island.NOTIFY_POPUP)
+                            : Island.NOTIFY_SYSTEM;
+                    edit(e -> {
+                        if (!on) e.putInt("notifyBefore", notify);
+                        e.putInt(Island.NOTIFY, next);
+                    });
                     rebuild();
                 });
         ui.put(list, ui.switchRow(R.drawable.ui_speaker, "Popup volume",
@@ -807,10 +818,13 @@ public class MainActivity extends Activity {
 
     // Tes.
 
-    private boolean passed(String key) { return Prefs.is(this, "tes_" + key, false); }
+    /** Tanda hasil tes disimpan terpisah; hanya halaman ini yang memakainya. */
+    private SharedPreferences marks() { return getSharedPreferences("tes", MODE_PRIVATE); }
+
+    private boolean passed(String key) { return marks().getBoolean(key, false); }
 
     private void mark(String key, boolean ok) {
-        Prefs.of(this).edit().putBoolean("tes_" + key, ok).commit();
+        marks().edit().putBoolean(key, ok).apply();
         Log.i("ControlCenter", "tes " + key + ": " + ok);
         if (page.equals("tes")) rebuild();
     }
@@ -1058,17 +1072,21 @@ public class MainActivity extends Activity {
         ui.add(root, ui.segment("Gaya kaca", new String[]{"Liquid Glass", "Glassmorphism"},
                 new int[]{R.drawable.ui_drop, R.drawable.ui_frost}, style, i -> {
                     // Kapsul yang diatur sendiri tidak ikut berubah.
-                    if (!one) put(CapGlass.STYLE, Prefs.of(this).getInt(CapGlass.STYLE,
-                            CapGlass.LIQUID));
-                    put(CapGlass.ONE, one);
-                    put(PopupGlass.KEY, i);
+                    int capsule = Prefs.of(this).getInt(CapGlass.STYLE, CapGlass.LIQUID);
+                    edit(e -> {
+                        if (!one) e.putInt(CapGlass.STYLE, capsule);
+                        e.putBoolean(CapGlass.ONE, one).putInt(PopupGlass.KEY, i);
+                    });
                     rebuild();
                 }), 10);
         LinearLayout together = card(8);
         ui.put(together, ui.switchRow(R.drawable.ui_layers, "Satu tema untuk semua",
                 "Panel, notifikasi, popup, volume, kapsul", one, on -> {
-                    if (!on) put(CapGlass.STYLE, PopupGlass.chosen(this));
-                    put(CapGlass.ONE, on);
+                    int style = PopupGlass.chosen(this);
+                    edit(e -> {
+                        if (!on) e.putInt(CapGlass.STYLE, style);
+                        e.putBoolean(CapGlass.ONE, on);
+                    });
                     rebuild();
                 }));
 
@@ -1111,8 +1129,8 @@ public class MainActivity extends Activity {
         ui.add(cap, new LiquidBar(this, R.drawable.ui_capsule, "Kekuatan buram kapsul", 100,
                 Prefs.of(this).getInt(CapGlass.STRENGTH, 60), ui.accents(),
                 v -> String.valueOf(v), null, v -> {
-                    put(CapGlass.BACK, CapGlass.BLURRED);
-                    put(CapGlass.STRENGTH, v);
+                    edit(e -> e.putInt(CapGlass.BACK, CapGlass.BLURRED)
+                            .putInt(CapGlass.STRENGTH, v));
                     rebuild();
                 }), 6);
         ui.add(cap, ui.switchRow(R.drawable.ui_behind, "Layar belakang ikut buram",
@@ -1217,9 +1235,8 @@ public class MainActivity extends Activity {
                 || Prefs.is(this, IconBar.COVER_LEFT, false);
         ui.put(first, ui.switchRow(R.drawable.ui_cover, "Ikon dobel? Tutup bawaan",
                 "Satu saklar untuk kiri dan kanan", cover, next -> {
-                    Prefs.of(this).edit().remove(COVER_AUTO).commit();
-                    put(IconBar.COVER, next);
-                    put(IconBar.COVER_LEFT, next);
+                    edit(e -> e.remove(COVER_AUTO).putBoolean(IconBar.COVER, next)
+                            .putBoolean(IconBar.COVER_LEFT, next));
                 }));
         if (left && !Need.LISTENER.granted(this)) {
             ui.add(root, ui.button("Beri akses notifikasi", true, 48,
@@ -1272,7 +1289,7 @@ public class MainActivity extends Activity {
     /** Menyalakan atau mematikan penggantian ikon status bar. */
     private void statusBar(boolean on) {
         if (!on) {
-            put(IconBar.ON, false);
+            Prefs.of(this).edit().putBoolean(IconBar.ON, false).commit();
             if (!IconBar.restoreNative(this)) {
                 toast("Izin hilang: ikon bawaan belum kembali. Jalankan Izinkan semua.");
             }
@@ -1298,16 +1315,16 @@ public class MainActivity extends Activity {
     }
 
     private void turnOnBar(boolean cover) {
-        put(IconBar.ON, true);
-        if (cover) {
-            if (!Prefs.is(this, IconBar.COVER, false)) {
-                Prefs.of(this).edit().putBoolean(IconBar.COVER, true)
-                        .putBoolean(COVER_AUTO, true).commit();
-            }
-            toast("Belum diizinkan lewat Shizuku: dipakai mode tutup");
-        } else {
-            uncover();
+        boolean covered = Prefs.is(this, IconBar.COVER, false);
+        boolean automatic = Prefs.is(this, COVER_AUTO, false);
+        SharedPreferences.Editor e = Prefs.of(this).edit().putBoolean(IconBar.ON, true);
+        if (cover && !covered) {
+            e.putBoolean(IconBar.COVER, true).putBoolean(COVER_AUTO, true);
+        } else if (!cover && automatic) {
+            e.putBoolean(IconBar.COVER, false).remove(COVER_AUTO);
         }
+        e.commit();
+        if (cover) toast("Belum diizinkan lewat Shizuku: dipakai mode tutup");
         applied();
     }
 
@@ -1455,7 +1472,7 @@ public class MainActivity extends Activity {
         link(care, R.drawable.ui_key, "Semua izin", "Periksa dan perbaiki satu per satu",
                 () -> go("izin"));
         link(care, R.drawable.ui_repeat, "Ulangi penyiapan", "Periksa lagi langkah demi langkah", () -> {
-            android.content.SharedPreferences.Editor e = Prefs.of(this).edit()
+            SharedPreferences.Editor e = Prefs.of(this).edit()
                     .putBoolean(SETUP, false).putBoolean(PERMS_DONE, false)
                     .putBoolean(Need.MANUAL_DONE, false);
             for (Need n : Need.values()) e.remove("skip_" + n.name());
@@ -1588,7 +1605,7 @@ public class MainActivity extends Activity {
     }
 
     private void restoreAll() {
-        put(IconBar.ON, false);
+        Prefs.of(this).edit().putBoolean(IconBar.ON, false).commit();
         boolean icons = IconBar.restoreNative(this);
         Log.i("ControlCenter", "kembalikan semua: ikon " + icons);
         showNotificationIcons();
