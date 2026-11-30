@@ -707,13 +707,13 @@ class Island {
         swipe = null;
         CapsuleView old = view;
         view = null;
-        if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
+        OverlayService.detach(wm, old);
         removeWall();
     }
 
     private void removeWall() {
         ImageView old = wall;
         wall = null;
-        if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
+        OverlayService.detach(wm, old);
     }
 }

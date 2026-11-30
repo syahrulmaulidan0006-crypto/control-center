@@ -163,7 +163,7 @@ public class OverlayService extends AccessibilityService {
     private void removeCharging() {
         ChargeView old = charging;
         charging = null;
-        if (old != null && old.isAttachedToWindow()) wm.removeView(old);
+        detach(wm, old);
         iconsCovered();
         islandRefresh();
     }
@@ -242,8 +242,18 @@ public class OverlayService extends AccessibilityService {
         next.postDelayed(next::enter, 450);
     }
 
+    /**
+     * Melepas jendela. Jendela yang baru ditambahkan belum dianggap terpasang sampai
+     * digambar pertama kali, jadi tetap harus dilepas; kalau tidak, ia tertinggal di layar.
+     */
+    static void detach(WindowManager windows, android.view.View v) {
+        if (v == null) return;
+        try { windows.removeViewImmediate(v); }
+        catch (IllegalArgumentException ignored) { }
+    }
+
     void removeVolume(VolumeHud target) {
-        if (target.isAttachedToWindow()) wm.removeViewImmediate(target);
+        detach(wm, target);
         if (volume == target) volume = null;
     }
 
@@ -663,7 +673,7 @@ public class OverlayService extends AccessibilityService {
     }
 
     void removeBanner(Banner target) {
-        if (target.isAttachedToWindow()) wm.removeView(target);
+        detach(wm, target);
         if (banner == target) banner = null;
         islandRefresh();
     }

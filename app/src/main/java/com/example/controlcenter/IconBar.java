@@ -416,13 +416,13 @@ class IconBar {
         handler.removeCallbacks(sample);
         View spy = probe;
         probe = null;
-        if (spy != null && spy.isAttachedToWindow()) probeWindows.removeViewImmediate(spy);
+        OverlayService.detach(probeWindows, spy);
         BarView old = view;
         view = null;
-        if (old != null && old.isAttachedToWindow()) wm.removeViewImmediate(old);
+        OverlayService.detach(wm, old);
         LeftBar other = left;
         left = null;
-        if (other != null && other.isAttachedToWindow()) wm.removeViewImmediate(other);
+        OverlayService.detach(wm, other);
     }
 
     private void sample() {

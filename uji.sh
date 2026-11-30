@@ -109,6 +109,11 @@ atur barLeftX 30; atur barX2 30; saklar barCoverLeft true; sleep 6; penuh g4
 saklar barCoverLeft false; atur barColor 2; sleep 4; penuh g5
 atur barColor 0; sleep 4; penuh g6
 
+tanda beruntun
+for i in 1 2 3 4 5 6; do adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai $((i*12)) >/dev/null & adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai 40 >/dev/null; done; wait; sleep 2; atur barSize 40; sleep 5; penuh u1
+cek jendela "dumpsys window windows | grep -cE 'Window #.*$P'"
+for i in 1 2 3; do atur barSize 60; atur barSize 40; done; sleep 5
+cek jendela2 "dumpsys window windows | grep -cE 'Window #.*$P'"
 tanda kiri-mati
 cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirimati; app; sleep 4; penuh m1
 cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirinyala; app; sleep 4; penuh m2
@@ -136,7 +141,7 @@ kirim --ei ikon 5; app; sleep 8; penuh h1 110; adb exec-out screencap -p > h.png
 terang; sleep 7; penuh h2 110
 rumah; sleep 6; penuh h3 110
 atur barSize 80; sleep 4; penuh h4 110; atur barSize 40
-dinding; buka 85 250; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
+dinding; adb shell input swipe 612 5 612 700 250; sleep 2.5; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
 adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
 
 tanda kembalikan
