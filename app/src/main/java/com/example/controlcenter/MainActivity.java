@@ -612,11 +612,12 @@ public class MainActivity extends Activity {
     private void statusIcons() {
         boolean on = IconBar.on(this);
         switchCard("Ganti ikon status bar", on, () -> statusBar(!IconBar.on(this)));
-        note("Sinyal, Wi-Fi, baterai, dan tanda lain di kanan atas diganti gaya control "
-                + "center. Jam dan ikon notifikasi di kiri tetap bawaan.");
+        note("Jam, ikon notifikasi, sinyal, Wi-Fi, baterai, dan tanda lain di status bar "
+                + "diganti gaya control center.");
         if (!on) return;
         note("Penting: matikan fitur ini dulu sebelum menghapus atau memasang ulang aplikasi, "
                 + "agar ikon bawaan kembali.");
+        leftIcons();
         title("Gaya baterai", 16);
         choice("Gaya baterai", IconBar.BATTERY, Prefs.of(this).getInt(IconBar.BATTERY, 0),
                 "Angka di dalam", "Persen di luar");
@@ -633,10 +634,51 @@ public class MainActivity extends Activity {
         toggle("Ikon bawaan masih terlihat? Mode tutup", IconBar.COVER, false);
         note("Menutup ikon bawaan dengan tambalan sewarna latar. Pakai bila ikon terlihat "
                 + "dobel.");
-        offset("Geser kiri atau kanan", IconBar.X, 60, 30);
+        offset("Geser sisi kanan", IconBar.X, 60, 30);
         offset("Geser atas atau bawah", IconBar.Y, 16, 8);
         note("Paskan dengan lengkung layar HP-mu.");
         offset("Ukuran ikon", IconBar.SIZE, 80, 40);
+        note("Berlaku untuk kiri dan kanan.");
+    }
+
+    /** Pengaturan jam dan ikon notifikasi di sisi kiri. */
+    private void leftIcons() {
+        switchCard("Ganti jam dan ikon notifikasi", Prefs.is(this, IconBar.LEFT, true), () -> {
+            boolean next = !Prefs.is(this, IconBar.LEFT, true);
+            Prefs.of(this).edit().putBoolean(IconBar.LEFT, next).commit();
+            if (!next) showNotificationIcons();
+            applied();
+        });
+        if (!Prefs.is(this, IconBar.LEFT, true)) return;
+        boolean access = getSystemService(NotificationManager.class)
+                .isNotificationListenerAccessGranted(
+                        new ComponentName(this, MusicListener.class));
+        if (!access) {
+            note("Perlu akses notifikasi. Selama belum diizinkan, jam dan ikon di kiri tetap "
+                    + "bawaan.");
+            button("Beri akses notifikasi",
+                    () -> open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false));
+            return;
+        }
+        note("Ukuran dan warnanya sama dengan sisi kanan. Paling banyak 3 ikon notifikasi, "
+                + "sisanya ditulis angka.");
+        if (!IconBar.quieted(this)) {
+            note("Ikon notifikasi bawaan belum disembunyikan lewat Shizuku, jadi sisi kiri "
+                    + "ditutup tambalan. Sesudah HP dimulai ulang, aktifkan Shizuku lagi.");
+        }
+        toggle("Jam atau ikon kiri dobel? Mode tutup kiri", IconBar.COVER_LEFT, false);
+        offset("Geser sisi kiri", IconBar.LEFT_X, 60, 30);
+    }
+
+    /** Layanan yang memunculkannya bila sedang berjalan, agar tidak diurus dua tempat. */
+    private void showNotificationIcons() {
+        if (!IconBar.quieted(this)) return;
+        if (!Shell.ready()) {
+            toast("Ikon notifikasi bawaan kembali setelah HP dimulai ulang atau saat "
+                    + "Shizuku aktif");
+        } else if (!running()) {
+            IconBar.quiet(this, false, ok -> { });
+        }
     }
 
     /** Penggeser dengan angka relatif terhadap bawaan, atau persen untuk ukuran. */
@@ -665,6 +707,7 @@ public class MainActivity extends Activity {
             if (!IconBar.restoreNative(this)) {
                 toast("Izin hilang: ikon bawaan belum kembali. Ketuk Izinkan semua.");
             }
+            showNotificationIcons();
             applied();
             return;
         }
@@ -707,6 +750,10 @@ public class MainActivity extends Activity {
     private void applied() {
         refreshService();
         root.post(this::rebuildHere);
+        // Layanan menyembunyikan ikon bawaan sesaat kemudian; halaman ini menyusul.
+        if (IconBar.leftWanted(this) && !IconBar.quieted(this) && Shell.ready()) {
+            root.postDelayed(this::rebuildHere, 1800);
+        }
     }
 
     private static String refused() {
@@ -778,8 +825,8 @@ public class MainActivity extends Activity {
                 + "aplikasi ini bisa mulai merekam layar tanpa bertanya.");
         button("Kembalikan semua seperti semula", this::restoreAll);
         note("Mematikan ikon status bar, memunculkan ikon bawaan, mencabut izin layar penuh, "
-                + "dan menampilkan lagi jendela izin rekam. Cadangan lewat komputer: adb shell settings delete "
-                + "secure icon_blacklist");
+                + "dan menampilkan lagi jendela izin rekam. Cadangan lewat komputer: adb shell "
+                + "settings delete secure icon_blacklist, lalu mulai ulang HP.");
     }
 
     /** Memastikan Shizuku siap; bila belum, memintanya. */
@@ -807,6 +854,7 @@ public class MainActivity extends Activity {
         Prefs.of(this).edit().putBoolean(IconBar.ON, false).commit();
         boolean icons = IconBar.restoreNative(this);
         Log.i("ControlCenter", "kembalikan semua: ikon " + icons);
+        showNotificationIcons();
         if (!icons) toast("Ikon bawaan belum kembali. Izinkan lewat Shizuku lalu coba lagi.");
         if (!recordsSilently() && !IconBar.overlayAllowed(this)) {
             if (icons) toast("Sudah dikembalikan");
@@ -1056,6 +1104,7 @@ public class MainActivity extends Activity {
             s.setOn(on);
             c.setContentDescription(name + (on ? ", nyala" : ", mati"));
             if (key.equals(IconBar.BADGES) || key.equals(IconBar.COVER)
+                    || key.equals(IconBar.COVER_LEFT)
                     || key.equals(Island.SWIPE) || key.equals("leftSwipe") || key.equals("noSwipeLand") || key.equals("sound")
                     || key.equals("muteNative") || key.equals("vibrate")
                     || key.equals(Island.ON_MUSIC) || key.equals(Island.HUG_MUSIC)
