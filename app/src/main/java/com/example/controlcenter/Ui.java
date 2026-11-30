@@ -23,6 +23,8 @@ final class Ui {
 
     private final Context c;
     private final float d;
+    private int[] colors;
+    private Integer on;
 
     Ui(Context context) {
         c = context;
@@ -51,6 +53,12 @@ final class Ui {
 
     /** Gradasi warna aktif, mengikuti "Warna tombol": terang di atas, pekat di bawah. */
     int[] accents() {
+        // Dibaca sekali per halaman; pengaturan diambil lewat proses layanan.
+        if (colors == null) colors = readAccents();
+        return colors;
+    }
+
+    private int[] readAccents() {
         int a = Theme.accent(c) | 0xFF000000;
         if (Theme.accent(c) == Theme.COLORS[0]) {
             return new int[]{0xFF4AA3FF, 0xFF1D74E6, 0xFF135CC8};
@@ -61,7 +69,10 @@ final class Ui {
         return new int[]{mix(a, WHITE, 0.2f), a, mix(a, 0xFF000000, 0.2f)};
     }
 
-    int onAccent() { return Theme.onAccent(c); }
+    int onAccent() {
+        if (on == null) on = Theme.onAccent(c);
+        return on;
+    }
 
     GradientDrawable shape(int fill, int stroke, float radius) {
         GradientDrawable g = new GradientDrawable();

@@ -215,6 +215,10 @@ adb shell cmd notification disallow_listener $P/$P.MusicListener; sleep 3; rumah
 adb shell cmd notification allow_listener $P/$P.MusicListener; sleep 3
 adb shell settings put secure enabled_accessibility_services none; sleep 5; rumah; app; besar x12_masalah; geser; besar x13_masalah2
 adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8
+tab Tampilan; for i in 1 2 3 4 5 6; do ketuk "Getar halus"; ketuk "Satu tema untuk semua" >/dev/null; done
+tab Tes; ketuk "=Ulang Getar sentuh"
+cek berkas "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
+cek penyiapan "run-as $P grep -E 'setupDone|modeB' shared_prefs/cc.xml"
 echo "=== LOG1 ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter: (tes|animasi cas|popup volume|panel dibuka|kartu kapsul|merekam|rekam|rekaman)"
 echo "=== CRASH1 ==="
@@ -252,6 +256,8 @@ adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penu
 
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
+cek berkas-akhir "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
+cek penyiapan-akhir "run-as $P grep -E 'setupDone|modeB' shared_prefs/cc.xml"
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat" | tail -1500
 echo "=== CRASH ==="

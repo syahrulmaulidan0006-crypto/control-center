@@ -80,6 +80,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Satu-satunya pemegang berkas pengaturan, di proses layanan. -->
+        <provider android:name=".PrefsProvider"
+            android:authorities="com.example.controlcenter.prefs" android:exported="false" />
         <provider android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true" android:exported="true" android:multiprocess="false"
