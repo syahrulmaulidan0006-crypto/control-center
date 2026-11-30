@@ -48,7 +48,7 @@ for m in re.finditer(r'<node [^>]*>',x):
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 lihat() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; python3 -I $PWD/cari.py "$1"; }
-ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; return 1; }
+ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; besar gagal_$RANDOM; return 1; }
 naik() { for n in 1 2 3 4; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
 cepat() { rumah; app
   XY=$(lihat "Buka Atur Cepat"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; sleep 3; }; }
@@ -68,7 +68,7 @@ ketuk "Allow all the time"; sleep 3
 cepat; ketuk "Izinkan semua"; sleep 6
 cek izin "dumpsys package $P | grep WRITE_SECURE_SETTINGS"
 penuh() { adb exec-out screencap -p > $1.png; convert $1.png -crop $(adb shell wm size | tail -1 | grep -oE '[0-9]+x' | tr -d x)x${2:-90}+0+0 -resize 900x -quality 85 $1.jpg; gambar $1; }
-bendera() { cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
+bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
 pos() { adb shell cmd notification post -S bigtext -t Judul tag$1 "Isi $1" >/dev/null; sleep 1; }
 
 tanda awal
@@ -132,17 +132,17 @@ shizuku; sleep 12; app; sleep 6; penuh r2_shizuku_lagi; bendera shizukulagi
 tanda hp-720
 adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall; sleep 3
 adb shell wm size 720x1600; adb shell wm density 320; sleep 10
-kirim --ei ikon 5; app; sleep 8; penuh h1 60; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp.jpg; gambar hp
-terang; sleep 7; penuh h2 60
-rumah; sleep 6; penuh h3 60
-atur barSize 80; sleep 4; penuh h4 60; atur barSize 40
+kirim --ei ikon 5; app; sleep 8; penuh h1 110; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp.jpg; gambar hp
+terang; sleep 7; penuh h2 110
+rumah; sleep 6; penuh h3 110
+atur barSize 80; sleep 4; penuh h4 110; atur barSize 40
 dinding; buka 85 250; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
-adb shell wm size reset; adb shell wm density reset; sleep 8
+adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
 
 tanda kembalikan
 cepat; ketuk "Kembalikan semua"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
 echo "=== LOG ==="
-timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap" | tail -500
+timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat" | tail -1500
 echo "=== CRASH ==="
 timeout 60 adb logcat -d | grep -E "AndroidRuntime|FATAL|ANR in|Exception.*controlcenter|at com.example.controlcenter" | grep -v "Using default boot image" | head -80
 echo "=== SELESAI ==="

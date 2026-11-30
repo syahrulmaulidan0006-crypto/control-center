@@ -371,7 +371,7 @@ public class OverlayService extends AccessibilityService {
         // Perubahan mode gelap tidak perlu menutup panel.
         if (handle.getTag().equals(config.orientation)) {
             if (island != null) island.resized();
-            if (icons != null) icons.soon();
+            if (icons != null) icons.resized();
             return;
         }
         removePanel();

@@ -76,21 +76,27 @@ class IconBar {
         return Prefs.of(c).getInt(QUIET, -1) == boot(c);
     }
 
+    /** Permintaan yang masih menunggu Shizuku; null bila tidak ada. */
+    private static Boolean pending;
+
     /**
      * Menyembunyikan atau memunculkan ikon notifikasi bawaan lewat Shizuku. Hasil true bila
      * keadaannya sudah sesuai permintaan.
      */
     static void quiet(Context c, boolean want, java.util.function.Consumer<Boolean> done) {
-        if (want == quieted(c)) {
+        // Selagi ada permintaan yang berjalan, catatan lama belum bisa dipercaya.
+        if (pending == null && want == quieted(c)) {
             done.accept(true);
             return;
         }
         Context app = c.getApplicationContext();
+        pending = want;
         Shell.run(app, shell -> shell.toggle("noticons", want), ok -> {
             if (ok) {
                 Prefs.of(app).edit().putInt(QUIET, want ? boot(app) : -1).commit();
                 Log.i("ControlCenter", "ikon notifikasi bawaan disembunyikan: " + want);
             }
+            if (pending != null && pending == want) pending = null;
             done.accept(ok);
         });
     }
@@ -197,6 +203,8 @@ class IconBar {
     private View probe;
     private WindowManager probeWindows;
     private boolean covered;
+    /** Ukuran layar saat ikon dipasang. */
+    private String screenShape = "";
     private long shotAt;
 
     private final Runnable sample = this::sample;
@@ -254,6 +262,23 @@ class IconBar {
         if (left != null) left.exposed(!permitted(service) || !quieted(service));
     }
 
+    /** Resolusi atau ukuran tampilan diubah: ikon harus disusun ulang. */
+    void resized() {
+        if (view != null && !shape().equals(screenShape)) sync();
+        else soon();
+    }
+
+    @SuppressWarnings("deprecation")
+    private String shape() {
+        DisplayMetrics screen = new DisplayMetrics();
+        service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)
+                .getRealMetrics(screen);
+        int id = service.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return screen.widthPixels + "x" + screen.heightPixels + " "
+                + service.getResources().getDisplayMetrics().density + " "
+                + (id > 0 ? service.getResources().getDimensionPixelSize(id) : 0);
+    }
+
     void stop() {
         stopped = true;
         remove();
@@ -299,6 +324,7 @@ class IconBar {
         BarView made = new BarView(service, height, width);
         if (!place(made, width, height, density, Gravity.RIGHT)) return;
         view = made;
+        screenShape = shape();
         if (leftWanted(service)) {
             // Selebar sisi kiri kamera.
             int room = Math.round(screen.widthPixels * 0.48f);

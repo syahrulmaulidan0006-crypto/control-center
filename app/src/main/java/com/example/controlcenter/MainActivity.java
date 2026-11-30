@@ -646,11 +646,7 @@ public class MainActivity extends Activity {
         switchCard("Ganti jam dan ikon notifikasi", Prefs.is(this, IconBar.LEFT, true), () -> {
             boolean next = !Prefs.is(this, IconBar.LEFT, true);
             Prefs.of(this).edit().putBoolean(IconBar.LEFT, next).commit();
-            if (next && Shell.ready()) {
-                IconBar.quiet(this, IconBar.leftWanted(this), ok -> applied());
-            } else if (!next) {
-                showNotificationIcons();
-            }
+            if (!next) showNotificationIcons();
             applied();
         });
         if (!Prefs.is(this, IconBar.LEFT, true)) return;
@@ -674,11 +670,15 @@ public class MainActivity extends Activity {
         offset("Geser sisi kiri", IconBar.LEFT_X, 60, 30);
     }
 
+    /** Layanan yang memunculkannya bila sedang berjalan, agar tidak diurus dua tempat. */
     private void showNotificationIcons() {
-        IconBar.quiet(this, false, ok -> {
-            if (!ok) toast("Ikon notifikasi bawaan kembali setelah HP dimulai ulang atau saat "
+        if (!IconBar.quieted(this)) return;
+        if (!Shell.ready()) {
+            toast("Ikon notifikasi bawaan kembali setelah HP dimulai ulang atau saat "
                     + "Shizuku aktif");
-        });
+        } else if (!running()) {
+            IconBar.quiet(this, false, ok -> { });
+        }
     }
 
     /** Penggeser dengan angka relatif terhadap bawaan, atau persen untuk ukuran. */
@@ -738,15 +738,7 @@ public class MainActivity extends Activity {
         } else {
             uncover();
         }
-        hushHere();
         applied();
-    }
-
-    /** Menyembunyikan ikon notifikasi bawaan sekarang juga, agar halaman ini langsung tahu. */
-    private void hushHere() {
-        if (IconBar.leftWanted(this) && Shell.ready()) {
-            IconBar.quiet(this, true, ok -> applied());
-        }
     }
 
     /** Mode tutup yang dinyalakan sendiri karena belum diizinkan, kini tidak diperlukan. */
@@ -758,6 +750,10 @@ public class MainActivity extends Activity {
     private void applied() {
         refreshService();
         root.post(this::rebuildHere);
+        // Layanan menyembunyikan ikon bawaan sesaat kemudian; halaman ini menyusul.
+        if (IconBar.leftWanted(this) && !IconBar.quieted(this) && Shell.ready()) {
+            root.postDelayed(this::rebuildHere, 1800);
+        }
     }
 
     private static String refused() {
@@ -848,10 +844,7 @@ public class MainActivity extends Activity {
         IconBar.grant(this, ok -> {
             Log.i("ControlCenter", "izin pengaturan sistem: " + ok);
             if (!ok) toast(refused());
-            else {
-                uncover();
-                hushHere();
-            }
+            else uncover();
             if (!recordsSilently()) recordConsent(true);
             applied();
         });
