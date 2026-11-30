@@ -159,14 +159,29 @@ class Island {
     }
 
     /** Dicas dan kapsul yang dipilih: mekar sebentar lalu memeluk kamera. */
-    void charging() {
+    boolean charging() {
         chargeUntil = SystemClock.elapsedRealtime() + 9000;
         readBattery();
         if (mode(service) != OFF && usable(true) && !typing && card() != NOTICE) {
             open(CHARGE, null);
-        } else {
-            refresh();
+            return true;
         }
+        refresh();
+        return false;
+    }
+
+    /** Tes dari aplikasi: buka kartu cas atau musik. Mengembalikan alasan bila tidak bisa. */
+    String demo(boolean music) {
+        if (mode(service) == OFF) return "Kapsul kamera sedang Mati";
+        if (!usable(true) || typing) return "Tutup panel atau popup, pakai layar tegak";
+        if (music) {
+            readMusic();
+            if (player == null) return "Putar lagu dulu, lalu coba lagi";
+            open(MUSIC, null);
+        } else {
+            charging();
+        }
+        return null;
     }
 
     /** Sesudah animasi cas selayar penuh: cukup memeluk kamera beberapa detik. */

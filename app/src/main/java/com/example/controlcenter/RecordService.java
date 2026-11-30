@@ -41,14 +41,17 @@ public class RecordService extends Service {
     private ParcelFileDescriptor file;
     private Uri entry;
     private boolean finishing;
+    /** Lama rekaman percobaan dari halaman Tes; 0 untuk rekaman biasa. */
+    private int seconds;
 
     static boolean active() { return instance != null; }
 
     static void stop() { if (instance != null) instance.finish(); }
 
-    static void start(Context c, int result, Intent data, int sound) {
+    static void start(Context c, int result, Intent data, int sound, int seconds) {
         c.startForegroundService(new Intent(c, RecordService.class)
-                .putExtra("result", result).putExtra("data", data).putExtra("sound", sound));
+                .putExtra("result", result).putExtra("data", data).putExtra("sound", sound)
+                .putExtra("detik", seconds));
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -61,6 +64,7 @@ public class RecordService extends Service {
         if (instance != null) return START_NOT_STICKY;
         instance = this;
         int sound = intent.getIntExtra("sound", Recorder.SILENT);
+        seconds = intent.getIntExtra("detik", 0);
         try {
             // Wajib tampil sebagai layanan latar depan sebelum meminta proyeksi layar.
             notice(sound);
@@ -145,6 +149,7 @@ public class RecordService extends Service {
             }
             since = SystemClock.elapsedRealtime();
             OverlayService.recordingChanged();
+            if (seconds > 0) handler.postDelayed(this::finish, seconds * 1000L);
         } catch (Exception e) {
             fail(e);
         }
@@ -187,6 +192,7 @@ public class RecordService extends Service {
                     android.util.Log.i("ControlCenter", "rekaman tersimpan");
                     toast("Tersimpan di galeri, folder Movies/ControlCenter");
                 }
+                if (seconds > 0) OverlayService.report(this, "rekam", good, null);
                 if (projection != null) projection.stop();
                 projection = null;
                 stopForeground(true);

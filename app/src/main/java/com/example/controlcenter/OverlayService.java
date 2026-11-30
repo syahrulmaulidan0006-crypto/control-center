@@ -49,6 +49,16 @@ public class OverlayService extends AccessibilityService {
 
     /** Dikirim layar pengaturan saat area geser perlu dibuat ulang. */
     static final String REFRESH = "com.example.controlcenter.REFRESH";
+    /** Permintaan tes dari aplikasi, jawabannya, dan izin milik aplikasi ini sendiri. */
+    static final String TEST = "com.example.controlcenter.TEST",
+            TESTED = "com.example.controlcenter.TESTED",
+            OWN = "com.example.controlcenter.OWN";
+    private final BroadcastReceiver testing = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String what = i.getStringExtra("apa");
+            if (what != null) test(what, i.getBooleanExtra("tetap", false));
+        }
+    };
     private final BroadcastReceiver refresh = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             MusicListener.applyHints();
@@ -121,6 +131,10 @@ public class OverlayService extends AccessibilityService {
             if (island != null) island.charging();
             return;
         }
+        openCharging(show == Island.CHARGE_BOTH);
+    }
+
+    private void openCharging(boolean thenCapsule) {
         Glass.load(this);
         capturing = true;
         thaw();
@@ -128,7 +142,7 @@ public class OverlayService extends AccessibilityService {
         Runnable open = () -> {
             if (!capturing) return;
             capturing = false;
-            addCharging(Frost.generation() != before, show == Island.CHARGE_BOTH);
+            addCharging(Frost.generation() != before, thenCapsule);
         };
         // Layar dipotret dulu agar latarnya bisa diburamkan.
         Frost.capture(this, open);
@@ -166,6 +180,68 @@ public class OverlayService extends AccessibilityService {
         detach(wm, old);
         iconsCovered();
         islandRefresh();
+    }
+
+    /** Menampilkan sesuatu atas permintaan halaman Tes, lalu melaporkan hasilnya. */
+    private void test(String what, boolean stay) {
+        if (wm == null) return;
+        if (!getSystemService(PowerManager.class).isInteractive()
+                || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+            report(this, what, false, "Layar terkunci");
+            return;
+        }
+        switch (what) {
+            case "panel":
+            case "pusat":
+                if (banner != null) banner.leave();
+                removePanel();
+                thaw();
+                boolean[] opened = new boolean[1];
+                Runnable open = () -> {
+                    if (opened[0] || instance != this) return;
+                    opened[0] = true;
+                    addPanel(what.equals("pusat"));
+                    openFully();
+                    report(this, what, panel != null, null);
+                    Deck mine = deck;
+                    // Ditutup sendiri, kecuali sedang dipakai menyusun tombol.
+                    if (!stay) {
+                        keys.postDelayed(() -> { if (deck == mine) closePanel(); }, 5000);
+                    }
+                };
+                Frost.capture(this, open);
+                keys.postDelayed(open, 900);
+                break;
+            case "volume":
+                if (!Prefs.is(this, "volumeHud", true)) {
+                    report(this, what, false, "Popup volume sedang dimatikan di Beranda");
+                    return;
+                }
+                if (panel != null) removePanel();
+                showVolume();
+                report(this, what, volume != null, null);
+                break;
+            case "cas":
+                if (charging == null && !capturing) {
+                    if (panel != null) removePanel();
+                    openCharging(false);
+                }
+                report(this, what, true, null);
+                break;
+            case "kapsul":
+            case "musik":
+                String why = island == null ? "Layanan belum siap"
+                        : island.demo(what.equals("musik"));
+                report(this, what, why == null, why);
+                break;
+            default:
+                break;
+        }
+    }
+
+    static void report(Context c, String what, boolean ok, String why) {
+        c.sendBroadcast(new Intent(TESTED).setPackage(c.getPackageName())
+                .putExtra("apa", what).putExtra("ok", ok).putExtra("pesan", why));
     }
 
     private VolumeHud volume;
@@ -301,8 +377,10 @@ public class OverlayService extends AccessibilityService {
         keepAlive();
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(refresh, new IntentFilter(REFRESH), Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(testing, new IntentFilter(TEST), Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(refresh, new IntentFilter(REFRESH));
+            registerReceiver(refresh, new IntentFilter(REFRESH), OWN, null);
+            registerReceiver(testing, new IntentFilter(TEST), OWN, null);
         }
         IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
         time.addAction(Intent.ACTION_SCREEN_ON);
@@ -355,6 +433,7 @@ public class OverlayService extends AccessibilityService {
     @Override public void onDestroy() {
         if (instance != null) {
             unregisterReceiver(refresh);
+            unregisterReceiver(testing);
             unregisterReceiver(ticker);
             unregisterReceiver(power);
         }
@@ -685,7 +764,7 @@ public class OverlayService extends AccessibilityService {
         if (Build.VERSION.SDK_INT >= 31) {
             int target = Math.max(1, Math.round(
                     // Dengan kaca bening asli, buramnya kita gambar sendiri.
-                    (frosting() ? 0 : dp(40) * (1 - 0.8f * Glass.clear))
+                    (frosting() ? 0 : dp(40) * (1 - 0.8f * Glass.clear) * Frost.amount(this))
                             * Math.max(0, Math.min(1, progress))));
             if (Math.abs(target - blur) >= dp(3) || progress >= 1 || progress <= 0) {
                 blur = target;
