@@ -198,6 +198,29 @@ tanda layanan-dimatikan
 adb shell settings put secure enabled_accessibility_services none; sleep 6; bendera mati; app; penuh l1
 adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8; bendera lagi; app; penuh l2
 
+tanda tambahan
+JEDA=6
+rumah; app; ketuk "Tab Tes"; ketuk "=Coba Ikon status bar"; besar x1_dialog_bar; ketuk "=Sudah rapi"; besar x2_bar_lulus
+rumah; app; ketuk "Coba panel"; sleep 1; besar x3_coba_panel; sleep 6
+tab Tampilan; ketuk "Susun dan ubah ukuran"; sleep 8; besar x4_panel_tetap; tutup
+JEDA=2
+rumah; app; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Saklar Popup volume"; besar x5_saklar_mati
+echo "CEK mati-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
+ketuk "Tab Tes"; ketuk "=Coba Popup volume"; besar x6_volume_mati
+ketuk "Tab Beranda"; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Saklar Popup volume"; besar x7_saklar_nyala
+echo "CEK nyala-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
+tab Notifikasi; ketuk "Aplikasi yang boleh muncul"; besar x8_aplikasi; ketuk "=Batal"
+ketuk "Coba notifikasi"; sleep 1; besar x9_coba_notif; sleep 6
+adb shell cmd notification disallow_listener $P/$P.MusicListener; sleep 3; rumah; app; besar x10_listener_mati; ketuk "Tab Tes"; besar x11_tes_kurang
+adb shell cmd notification allow_listener $P/$P.MusicListener; sleep 3
+adb shell settings put secure enabled_accessibility_services none; sleep 5; rumah; app; besar x12_masalah; geser; besar x13_masalah2
+adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8
+echo "=== LOG1 ==="
+timeout 60 adb logcat -d | grep -E "ControlCenter: (tes|animasi cas|popup volume|panel dibuka|kartu kapsul|merekam|rekam|rekaman)"
+echo "=== CRASH1 ==="
+timeout 60 adb logcat -d -b crash | head -60
+echo "=== AKHIR1 ==="
+
 tanda mulai-ulang
 adb reboot; sleep 20; adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done

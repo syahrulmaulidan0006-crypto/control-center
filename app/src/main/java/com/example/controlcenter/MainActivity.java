@@ -100,6 +100,8 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         LinearLayout whole = ui.column();
         whole.setBackground(Ui.page());
+        // Isi yang digulir tidak boleh tembus ke balik tab bawah.
+        whole.setClipChildren(true);
         root = ui.column();
         root.setPadding(ui.dp(18), ui.dp(22), ui.dp(18), ui.dp(20));
         root.setClipToPadding(false);
@@ -1452,7 +1454,7 @@ public class MainActivity extends Activity {
         LinearLayout care = card(8);
         link(care, R.drawable.ui_key, "Semua izin", "Periksa dan perbaiki satu per satu",
                 () -> go("izin"));
-        link(care, R.drawable.ui_repeat, "Ulangi penyiapan", "Dari Langkah 1", () -> {
+        link(care, R.drawable.ui_repeat, "Ulangi penyiapan", "Periksa lagi langkah demi langkah", () -> {
             android.content.SharedPreferences.Editor e = Prefs.of(this).edit()
                     .putBoolean(SETUP, false).putBoolean(PERMS_DONE, false)
                     .putBoolean(Need.MANUAL_DONE, false);
