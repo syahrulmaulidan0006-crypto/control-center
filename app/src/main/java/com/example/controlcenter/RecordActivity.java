@@ -13,8 +13,12 @@ import android.widget.Toast;
 public class RecordActivity extends Activity {
     private int sound;
 
-    static void open(Context c, int sound) {
+    static void open(Context c, int sound) { test(c, sound, 0); }
+
+    /** Rekaman yang berhenti sendiri sesudah sekian detik; 0 berarti sampai dihentikan. */
+    static void test(Context c, int sound, int seconds) {
         c.startActivity(new Intent(c, RecordActivity.class).putExtra("sound", sound)
+                .putExtra("detik", seconds)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
 
@@ -53,7 +57,8 @@ public class RecordActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         if (code == 2 && result == RESULT_OK && data != null) {
-            RecordService.start(this, result, data, sound);
+            RecordService.start(this, result, data, sound,
+                    getIntent().getIntExtra("detik", 0));
         }
         finish();
     }

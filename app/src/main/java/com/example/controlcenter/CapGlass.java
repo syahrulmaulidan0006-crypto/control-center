@@ -21,6 +21,15 @@ final class CapGlass {
     static final String STYLE = "capStyle", BACK = "capBack", STRENGTH = "capStrength",
             BEHIND = "capBehind";
     static final int LIQUID = 0, FROSTED = 1;
+    /** "Satu tema untuk semua": kapsul mengikuti gaya kaca panel. */
+    static final String ONE = "oneTheme";
+
+    static boolean one(Context c) {
+        android.content.SharedPreferences p = Prefs.of(c);
+        // Gaya kapsul yang dulu sengaja dibedakan tidak ditimpa.
+        return p.getBoolean(ONE, !p.contains(STYLE)
+                || p.getInt(STYLE, LIQUID) == PopupGlass.chosen(c));
+    }
     static final int CLEAR = 0, BLURRED = 1;
 
     final boolean liquid, blurred, behind;
@@ -30,7 +39,8 @@ final class CapGlass {
     int screenWidth, screenHeight;
 
     CapGlass(Context c) {
-        liquid = Prefs.of(c).getInt(STYLE, LIQUID) == LIQUID;
+        liquid = one(c) ? PopupGlass.chosen(c) == PopupGlass.LIQUID
+                : Prefs.of(c).getInt(STYLE, LIQUID) == LIQUID;
         blurred = Prefs.of(c).getInt(BACK, CLEAR) == BLURRED;
         behind = Prefs.is(c, BEHIND, false);
         strength = Prefs.of(c).getInt(STRENGTH, 60);

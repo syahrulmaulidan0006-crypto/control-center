@@ -90,6 +90,7 @@ class Center extends Sheet {
         wrap.addView(box, new FrameLayout.LayoutParams(width, -2, Gravity.CENTER_HORIZONTAL));
         wrap.setOnClickListener(v -> service.closePanel());
         scroll = new ScrollView(service);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(wrap);

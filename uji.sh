@@ -1,11 +1,6 @@
 P=com.example.controlcenter
-adb install -g app/build/outputs/apk/debug/app-debug.apk
-adb shell appops set $P WRITE_SETTINGS allow
-# Pemasangan uji memberi semua izin; yang ini dicabut agar sama dengan HP pengguna.
-adb shell pm revoke $P android.permission.WRITE_SECURE_SETTINGS
-adb shell cmd notification allow_listener $P/$P.MusicListener
-adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService
-adb shell settings put secure accessibility_enabled 1
+# Dipasang seperti di HP pengguna: belum ada satu izin pun.
+adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y ffmpeg imagemagick >/dev/null
@@ -42,20 +37,52 @@ x=open('ui.xml').read()
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n)
-    if any(g and sys.argv[1].lower() in g.group(1).lower() for g in (t,d)):
+    q=sys.argv[1].lower()
+    # Awalan "=" berarti harus sama persis.
+    hit=lambda v: v==q[1:] if q.startswith('=') else q in v
+    if any(g and hit(g.group(1).lower()) for g in (t,d)):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1))))
         if a[3]-a[1] < 30: continue
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 lihat() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; python3 -I $PWD/cari.py "$1"; }
-ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; besar gagal_$RANDOM; return 1; }
+JEDA=2
+ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep $JEDA; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe $GX $GY1 $GX $GY2 500; sleep 1; done; echo "TIDAK KETEMU $1"; besar gagal_$RANDOM; return 1; }
 naik() { for n in 1 2 3 4; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
-cepat() { rumah; app
-  XY=$(lihat "Buka Atur Cepat"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; sleep 3; }; }
+GX=540; GY1=1600; GY2=1000
+geser() { adb shell input swipe $GX $GY1 $GX $((GY2-300)) 600; sleep 1.5; }
+# Membuka aplikasi lalu sebuah tab.
+tab() { rumah; app; ketuk "Tab $1"; }
+# Beranda lalu halaman turunan.
+turunan() { rumah; app; ketuk "Buka $1"; }
+# Satu halaman penuh, digulir beberapa kali.
+halaman() { n=$1; for i in $(seq 1 $2); do besar ${n}_$i; [ $i = $2 ] || geser; done; }
 for S in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $S 1; done
 adb shell cmd uimode night no
 lepas
 rumah
+tanda penyiapan
+app; besar s1_layanan
+cek jendela-awal "dumpsys window windows | grep -cE 'Window #.*$P'"
+geser; besar s1_bawah
+adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService
+adb shell settings put secure accessibility_enabled 1
+sleep 4; app; besar s2_notifikasi
+adb shell cmd notification allow_listener $P/$P.MusicListener
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+sleep 3; app; besar s3_hidup
+ketuk "Sudah saya kerjakan"; besar s3_belum_baterai
+adb shell cmd deviceidle whitelist +$P >/dev/null; sleep 2; app; besar s3_baterai
+ketuk "Sudah saya kerjakan"; besar s3_dialog
+ketuk "=Mulai otomatis"; ketuk "=Pop-up di latar belakang"; ketuk "=Gembok di aplikasi terbaru"
+besar s3_centang; ketuk "=Lanjut"; sleep 2; besar s4_izin
+ketuk "Lewati Tampil di atas aplikasi"; besar s4_lewati
+adb shell appops set $P WRITE_SETTINGS allow
+adb shell cmd notification allow_dnd $P
+for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION BLUETOOTH_CONNECT RECORD_AUDIO; do adb shell pm grant $P android.permission.$x; done
+sleep 2; app; halaman s4_siap 2
+ketuk "=Lanjut"; sleep 2; besar s5_shizuku
+
 tanda shizuku
 adb install -g shizuku.apk
 adb shell monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
@@ -63,10 +90,56 @@ D=$(adb shell pm path moe.shizuku.privileged.api | head -1 | tr -d '\r' | sed 's
 ABI=$(adb shell ls ${D}lib | tr -d '\r' | head -1)
 shizuku() { adb unroot; sleep 5; adb shell ${D}lib/$ABI/libshizuku.so | tail -3; sleep 6; }
 shizuku
-cepat; ketuk "Izinkan semua"; sleep 2
-ketuk "Allow all the time"; sleep 3
-cepat; ketuk "Izinkan semua"; sleep 6
+rumah; app; besar s5_jalan
+ketuk "=Izinkan"; sleep 2; ketuk "Allow all the time"; sleep 3
+besar s5_izin
+ketuk "=Jalankan"; sleep 6; besar s5_semua
 cek izin "dumpsys package $P | grep WRITE_SECURE_SETTINGS"
+halaman s5_selesai 2
+ketuk "ke Tes"; sleep 2; halaman t0_tes 2
+
+tanda halaman-tes
+JEDA=6
+rumah; app; ketuk "Tab Tes"
+ketuk "=Coba Control center"; besar t1_panel; sleep 6; besar t1_tutup
+ketuk "=Coba Pusat notifikasi"; besar t2_pusat; sleep 6
+ketuk "=Coba Popup volume"; sleep 0; besar t3_volume; sleep 4
+ketuk "=Coba Getar sentuh"
+ketuk "=Coba Popup notifikasi"; besar t4_popup; sleep 9
+ketuk "=Coba Kapsul kamera"; besar t5_kapsul; sleep 9
+ketuk "=Coba Animasi cas"; besar t6_cas; sleep 9
+ketuk "=Coba Musik dan lirik"; besar t7_musik_kosong; sleep 3
+ketuk "=Coba Tombol koneksi"; sleep 2
+kirim; sleep 3; ketuk "Coba Musik dan lirik"; besar t7_musik; sleep 3; kirim --ei henti 1; sleep 20
+ketuk "=Coba Rekam layar 3 detik"; sleep 3
+sleep 6; besar t8_rekam
+cek rekaman "ls -l /sdcard/Movies/ControlCenter"
+rumah; app; ketuk "Tab Tes"; halaman t9_hasil 2
+naik; ketuk "Tes berurutan"; sleep 12; besar t10_urut; sleep 40; besar t11_selesai_urut
+JEDA=2
+
+tanda semua-halaman
+rumah; app; halaman p_beranda 2
+tab Tampilan; halaman p_tampilan 4
+tab Notifikasi; halaman p_notifikasi 3
+tab Lanjutan; halaman p_lanjutan 3
+turunan "Kapsul kamera"; halaman p_kapsul 3
+tab Lanjutan; ketuk "Semua izin"; halaman p_izin 3
+tab Lanjutan; ketuk "Riwayat layanan"; besar p_riwayat
+adb shell input keyevent KEYCODE_BACK; sleep 2; besar p_kembali1
+adb shell input keyevent KEYCODE_BACK; sleep 2; besar p_kembali2
+
+tanda tampilan
+tab Tampilan
+XY=$(lihat "Kekuatan buram,"); set -- $XY; sleep 3; adb shell input swipe $1 $2 1000 $2 400; sleep 2; besar v1_buram_penuh
+ketuk "Gaya kaca: Glassmorphism"; besar v2_glass
+ketuk "Satu tema untuk semua"; geser; besar v3_kapsul_sendiri
+ketuk "Warna Ungu"; sleep 2; besar v4_ungu
+echo "CEK tampilan-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(frostStrength|popupStyle|oneTheme|capStyle|color)' | tr -d '\r' | tr '\n' ' ')"
+dinding; buka 85 250; besar v5_panel_ungu; tutup
+tab Tampilan; ketuk "Satu tema untuk semua"; ketuk "Gaya kaca: Liquid Glass"; ketuk "Warna Biru"
+atur frostStrength 50
+
 penuh() { adb exec-out screencap -p > $1.png; convert $1.png -crop $(adb shell wm size | tail -1 | grep -oE '[0-9]+x' | tr -d x)x${2:-90}+0+0 -resize 900x -quality 85 $1.jpg; gambar $1; }
 bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
 pos() { adb shell cmd notification post -S bigtext -t Judul tag$1 "Isi $1" >/dev/null; sleep 1; }
@@ -76,9 +149,8 @@ app; penuh k0_bawaan
 bendera awal
 
 tanda ikon-nyala
-cepat; ketuk "Ganti ikon status bar"; sleep 4; besar qc_nyala
-adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_2
-adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_3
+rumah; app; ketuk "Saklar Ikon status bar"; sleep 4; besar bar_beranda
+turunan "Ikon status bar"; halaman p_status 3
 bendera nyala
 app; sleep 5; penuh k1_kosong
 kirim --ei ikon 1; sleep 7; penuh k2_satu
@@ -115,12 +187,12 @@ cek jendela "dumpsys window windows | grep -cE 'Window #.*$P'"
 for i in 1 2 3; do atur barSize 60; atur barSize 40; done; sleep 5
 cek jendela2 "dumpsys window windows | grep -cE 'Window #.*$P'"
 tanda kiri-mati
-cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirimati; app; sleep 4; penuh m1
-cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirinyala; app; sleep 4; penuh m2
+turunan "Ikon status bar"; ketuk "Termasuk jam dan notifikasi"; sleep 5; bendera kirimati; app; sleep 4; penuh m1
+turunan "Ikon status bar"; ketuk "Termasuk jam dan notifikasi"; sleep 5; bendera kirinyala; app; sleep 4; penuh m2
 
 tanda semua-mati
-cepat; ketuk "Ganti ikon status bar"; sleep 5; bendera semuamati; app; sleep 4; penuh m3
-cepat; ketuk "Ganti ikon status bar"; sleep 5; bendera semuanyala; app; sleep 4; penuh m4
+rumah; app; ketuk "Saklar Ikon status bar"; sleep 5; bendera semuamati; app; sleep 4; penuh m3
+rumah; app; ketuk "Saklar Ikon status bar"; sleep 5; bendera semuanyala; app; sleep 4; penuh m4
 
 tanda layanan-dimatikan
 adb shell settings put secure enabled_accessibility_services none; sleep 6; bendera mati; app; penuh l1
@@ -131,7 +203,7 @@ adb reboot; sleep 20; adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
 sleep 30; adb logcat -G 16M; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; lepas
 kirim --ei ikon 3; app; sleep 8; penuh r1_tanpa_shizuku; bendera sesudahulang
-cepat; adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_ulang
+rumah; app; halaman r_beranda 2
 shizuku; sleep 12; app; sleep 6; penuh r2_shizuku_lagi; bendera shizukulagi
 
 tanda hp-720
@@ -141,11 +213,22 @@ kirim --ei ikon 5; app; sleep 8; penuh h1 110; adb exec-out screencap -p > h.png
 terang; sleep 7; penuh h2 110
 rumah; sleep 6; penuh h3 110
 atur barSize 80; sleep 4; penuh h4 110; atur barSize 40
+GX=360; GY1=1200; GY2=800
+rumah; app; halaman hp_beranda 3
+tab Tes; halaman hp_tes 3
+tab Tampilan; halaman hp_tampilan 5
+tab Notifikasi; halaman hp_notif 4
+tab Lanjutan; halaman hp_lanjutan 3
+turunan "Kapsul kamera"; halaman hp_kapsul 4
+turunan "Ikon status bar"; halaman hp_status 4
+rumah; app; ketuk "Tab Lanjutan"; ketuk "Ulangi penyiapan"; halaman hp_setup 2
+GX=540; GY1=1600; GY2=1000
+saklar setupDone true
 dinding; adb shell input swipe 612 5 612 700 250; sleep 2.5; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
 adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
 
 tanda kembalikan
-cepat; ketuk "Kembalikan semua"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
+tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
 echo "=== LOG ==="
 timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat" | tail -1500
 echo "=== CRASH ==="

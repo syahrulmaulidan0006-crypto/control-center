@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Agar pesan antara halaman aplikasi dan layanan hanya bisa dikirim aplikasi ini. -->
+    <permission android:name="com.example.controlcenter.OWN"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.example.controlcenter.OWN" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

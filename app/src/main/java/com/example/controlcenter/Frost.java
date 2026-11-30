@@ -55,6 +55,15 @@ final class Frost {
     private static final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Map<View, Follower> followed = new WeakHashMap<>();
 
+    /** "Kekuatan buram" 0 sampai 100; 50 adalah buram asli. */
+    static final String STRENGTH = "frostStrength";
+    static final int NORMAL = 50;
+
+    static float amount(android.content.Context c) {
+        return Math.max(0, Math.min(100, Prefs.of(c).getInt(STRENGTH, NORMAL)))
+                / (float) NORMAL;
+    }
+
     /** Memotret layar; done selalu dipanggil, berhasil atau tidak. */
     /** Saat potret kecil terakhir untuk warna status bar, dan saat potret kaca terakhir. */
     private static long sampledAt, askedAt;
@@ -77,6 +86,9 @@ final class Frost {
         askedAt = SystemClock.uptimeMillis();
         float clear = PopupGlass.clearness(service) / 100f;
         boolean liquid = PopupGlass.chosen(service) == PopupGlass.LIQUID;
+        float amount = amount(service);
+        // Buram lebih lemah berarti gambarnya juga tidak terlalu diperkecil.
+        float size = 0.4f + 0.6f * amount;
         android.util.DisplayMetrics screen = new android.util.DisplayMetrics();
         service.getSystemService(android.hardware.display.DisplayManager.class)
                 .getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(screen);
@@ -93,12 +105,12 @@ final class Frost {
                         hard.recycle();
                         float haze = 1 - clear;
                         // Mode buram sengaja tidak terlalu bening.
-                        clearer = soften(full, liquid ? 3 : 8,
-                                liquid ? 1 + Math.round(2 * haze) : 3 + Math.round(3 * haze),
-                                1.25f);
-                        reading = soften(full, liquid ? 6 : 10,
-                                liquid ? 2 + Math.round(3 * haze) : 4 + Math.round(3 * haze),
-                                1.25f);
+                        clearer = soften(full, scaled(liquid ? 3 : 8, size),
+                                scaled(liquid ? 1 + Math.round(2 * haze)
+                                        : 3 + Math.round(3 * haze), amount), 1.25f);
+                        reading = soften(full, scaled(liquid ? 6 : 10, size),
+                                scaled(liquid ? 2 + Math.round(3 * haze)
+                                        : 4 + Math.round(3 * haze), amount), 1.25f);
                         plain = Bitmap.createScaledBitmap(full, Math.max(1, full.getWidth() / 2),
                                 Math.max(1, full.getHeight() / 2), true);
                         if (plain != full) full.recycle();
@@ -144,6 +156,10 @@ final class Frost {
             failed = picture == null;
             if (done != null) done.run();
         }
+    }
+
+    private static int scaled(int value, float by) {
+        return Math.max(1, Math.round(value * by));
     }
 
     /** Potret terakhir yang sangat buram, untuk latar selayar penuh; null bila belum ada. */

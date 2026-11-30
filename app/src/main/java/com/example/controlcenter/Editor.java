@@ -72,6 +72,7 @@ class Editor extends FrameLayout {
 
         ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(page);
         addView(scroll, new LayoutParams(-1, -1));
         rebuild();
