@@ -48,7 +48,7 @@ for m in re.finditer(r'<node [^>]*>',x):
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 lihat() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; python3 -I $PWD/cari.py "$1"; }
-ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; besar gagal_$RANDOM; return 1; }
+ketuk() { for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do XY=$(lihat "$1"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; echo "ketuk $1 di $XY"; sleep 3; return 0; }; adb shell input swipe 540 1600 540 1000 500; sleep 1; done; echo "TIDAK KETEMU $1"; return 1; }
 naik() { for n in 1 2 3 4; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
 cepat() { rumah; app
   XY=$(lihat "Buka Atur Cepat"); [ -n "$XY" ] && { sleep 2; adb shell input tap $XY; sleep 3; }; }
@@ -56,6 +56,20 @@ for S in window_animation_scale transition_animation_scale animator_duration_sca
 adb shell cmd uimode night no
 lepas
 rumah
+tanda awal-mati
+cek daftar "settings get secure icon_blacklist"
+app; atas a_awal
+tanda beranda
+rumah; adb shell am start -n $P/.MainActivity >/dev/null; sleep 5; besar beranda
+tanda atur-cepat-tanpa-izin
+cepat; besar qc_awal
+ketuk "Ganti ikon status bar"; sleep 3; besar qc_tutup
+cek daftar "settings get secure icon_blacklist"
+app; sleep 6; atas c_app
+terang; sleep 6; atas c_terang
+adb shell cmd uimode night yes; sleep 8; atas c_gelap; adb shell cmd uimode night no; sleep 3
+cepat; ketuk "Ganti ikon status bar"; sleep 2; app; atas c_mati
+
 tanda shizuku
 adb install -g shizuku.apk
 adb shell monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
@@ -63,92 +77,140 @@ D=$(adb shell pm path moe.shizuku.privileged.api | head -1 | tr -d '\r' | sed 's
 ABI=$(adb shell ls ${D}lib | tr -d '\r' | head -1)
 shizuku() { adb unroot; sleep 5; adb shell ${D}lib/$ABI/libshizuku.so | tail -3; sleep 6; }
 shizuku
-cepat; ketuk "Izinkan semua"; sleep 2
+cepat; ketuk "Izinkan semua"; sleep 2; besar minta
 ketuk "Allow all the time"; sleep 3
-cepat; ketuk "Izinkan semua"; sleep 6
+cepat; ketuk "Izinkan semua"; sleep 6; besar sesudah_izin
 cek izin "dumpsys package $P | grep WRITE_SECURE_SETTINGS"
-penuh() { adb exec-out screencap -p > $1.png; convert $1.png -crop $(adb shell wm size | tail -1 | grep -oE '[0-9]+x' | tr -d x)x${2:-90}+0+0 -resize 900x -quality 85 $1.jpg; gambar $1; }
-bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
-pos() { adb shell cmd notification post -S bigtext -t Judul tag$1 "Isi $1" >/dev/null; sleep 1; }
-
-tanda awal
-app; penuh k0_bawaan
-bendera awal
+cek rekam "appops get $P PROJECT_MEDIA"
 
 tanda ikon-nyala
-cepat; ketuk "Ganti ikon status bar"; sleep 4; besar qc_nyala
-adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_2
-adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_3
-bendera nyala
-app; sleep 5; penuh k1_kosong
-kirim --ei ikon 1; sleep 7; penuh k2_satu
-kirim --ei ikon 3; sleep 7; penuh k3_tiga
-kirim --ei ikon 5; pos 1; sleep 7; penuh k4_banyak
-besar layar_app
-dinding; sleep 1; app; sleep 4; penuh k5_app
-terang; sleep 7; penuh k6_terang
-adb shell cmd uimode night yes; sleep 8; penuh k7_gelap; adb shell cmd uimode night no; sleep 3
-rumah; sleep 6; penuh k8_rumah
+cepat; ketuk "Ganti ikon status bar"; sleep 3; besar qc_nyala
+cek daftar "settings get secure icon_blacklist"
+adb shell input swipe 540 1700 540 700 600; sleep 1; besar qc_2
+adb shell input swipe 540 1700 540 700 600; sleep 1; besar qc_3
+adb shell input swipe 540 1700 540 500 300; sleep 1; besar qc_4
+tutup; besar qc_kembali
+app; sleep 5; besar i_app; atas i_app_a
+terang; sleep 6; atas i_terang
+adb shell cmd uimode night yes; sleep 8; atas i_gelap; adb shell cmd uimode night no; sleep 3
+rumah; sleep 5; atas i_rumah
+
+adb root; sleep 6
+tanda lencana
+app
+rekam r_pesawat 6; adb shell cmd connectivity airplane-mode enable; film r_pesawat 1 2.4 60; petik s1
+adb shell cmd connectivity airplane-mode disable; sleep 6; petik s2
+adb shell cmd bluetooth_manager enable; sleep 5; petik s3
+adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; sleep 5; petik s4
+rekam r_hemat 6; adb shell cmd power set-mode 1; film r_hemat 1 2.4 60; sleep 3; petik s5
+adb shell cmd notification set_dnd priority; adb shell cmd connectivity airplane-mode enable; sleep 3; adb shell cmd bluetooth_manager enable; adb shell cmd wifi start-softap UjiAP wpa2 sandi12345; sleep 5; petik s6
+adb shell cmd notification set_dnd off
+deret lencana s1.png s2.png s3.png s4.png s5.png s6.png
+atur barBattery 1; sleep 3; petik g1
+atur barSize 80; sleep 3; petik g2
+atur barSize 0; sleep 3; petik g3
+atur barSize 40; atur barBattery 0; saklar barBadges false; sleep 3; petik g4
+saklar barBadges true; atur barColor 2; sleep 3; petik g5
+atur barColor 1; sleep 3; petik g6
+atur barColor 0; atur barX2 10; atur barY 14; sleep 3; petik g7
+atur barX2 30; atur barY 8; sleep 3; petik g8
+deret gaya g1.png g2.png g3.png g4.png g5.png g6.png g7.png g8.png
+dinding; buka 85 250; besar panel_semua; tutup
+adb shell cmd connectivity airplane-mode disable; adb shell cmd wifi stop-softap; adb shell cmd bluetooth_manager disable; adb shell cmd power set-mode 0; sleep 4
+tanda baterai
+terang; sleep 5; petik b1
+adb shell dumpsys battery set ac 1; sleep 6; petik b2
+adb shell dumpsys battery unplug; adb shell dumpsys battery set level 12; sleep 3; petik b3
+adb shell dumpsys battery set level 100; sleep 3; petik b4
+atur barBattery 1; sleep 3; petik b5
+adb shell dumpsys battery set level 8; adb shell cmd power set-mode 1; sleep 5; petik b6
+adb shell cmd power set-mode 0; atur barBattery 0; lepas
+deret baterai b1.png b2.png b3.png b4.png b5.png b6.png
+
 tanda layar-penuh
-dinding; sleep 3; penuh k9_penuh
-app; sleep 4; penuh k10_kembali
-tanda panel
-dinding; buka 85 250; besar panel; tutup
-tanda tirai-bawaan
-app; adb shell cmd statusbar expand-notifications; sleep 4; besar tirai; adb shell cmd statusbar collapse; sleep 4; penuh k11_sesudah_tirai
-tanda kapsul
-dinding; kirim --ei notif 1; sleep 2; besar kapsul; sleep 8; penuh k12_sesudah_kapsul
-tanda hapus
-kirim --ei ikon 0; adb shell cmd statusbar collapse; app; sleep 5; penuh k13_dihapus
-kirim --ei ikon 3
-tanda gaya
-atur barSize 80; sleep 4; penuh g1
-atur barSize 0; sleep 4; penuh g2
-atur barSize 40; atur barLeftX 50; atur barX2 10; sleep 4; penuh g3
-atur barLeftX 30; atur barX2 30; saklar barCoverLeft true; sleep 6; penuh g4
-saklar barCoverLeft false; atur barColor 2; sleep 4; penuh g5
-atur barColor 0; sleep 4; penuh g6
+cek overlay "appops get $P SYSTEM_ALERT_WINDOW"
+app; sleep 3; tanda masuk-penuh; dinding; atas penuh_a; sleep 4; atas penuh_b
+tanda keluar-penuh; app; atas penuh_kembali
+# Layar penuh cara imersif, seperti game tegak.
+tanda imersif
+adb shell am start -n $P/.TestWall -f 0x10008000 --ez imersif true >/dev/null; sleep 5; atas imersif
+rumah; sleep 2; atas imersif_keluar
+# Tanpa izin layar penuh: hanya layar mendatar yang menyembunyikan.
+tanda penuh-selesai
+adb shell settings put system accelerometer_rotation 0; app; adb shell settings put system user_rotation 1; sleep 5; besar mendatar; adb shell settings put system user_rotation 0; sleep 4; atas tegak
 
-tanda beruntun
-for i in 1 2 3 4 5 6; do adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai $((i*12)) >/dev/null & adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai 40 >/dev/null; done; wait; sleep 2; atur barSize 40; sleep 5; penuh u1
-cek jendela "dumpsys window windows | grep -cE 'Window #.*$P'"
-for i in 1 2 3; do atur barSize 60; atur barSize 40; done; sleep 5
-cek jendela2 "dumpsys window windows | grep -cE 'Window #.*$P'"
-tanda kiri-mati
-cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirimati; app; sleep 4; penuh m1
-cepat; ketuk "Ganti jam dan ikon"; sleep 5; bendera kirinyala; app; sleep 4; penuh m2
-
-tanda semua-mati
-cepat; ketuk "Ganti ikon status bar"; sleep 5; bendera semuamati; app; sleep 4; penuh m3
-cepat; ketuk "Ganti ikon status bar"; sleep 5; bendera semuanyala; app; sleep 4; penuh m4
+tanda hemat-ketuk
+kirim --es daftar "BATTERY,HOTSPOT,CALCULATOR,CAMERA,ALARM,SCREENSHOT,RECORD,QR,"; sleep 4
+lepas; dinding; buka 85 250; besar migrasi
+cek hemat0 "settings get global low_power"
+adb shell input tap 165 1162; sleep 5; besar hemat_nyala
+cek hemat1 "settings get global low_power"
+adb shell input tap 165 1162; sleep 5; besar hemat_mati
+cek hemat2 "settings get global low_power"
+tutup
+adb shell dumpsys battery set ac 1; sleep 9; rumah; dinding; buka 85 250; adb shell input tap 165 1162; sleep 1.2; besar hemat_cas; sleep 3
+cek hemat3 "settings get global low_power"
+tutup; lepas
 
 tanda layanan-dimatikan
-adb shell settings put secure enabled_accessibility_services none; sleep 6; bendera mati; app; penuh l1
-adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8; bendera lagi; app; penuh l2
+cek sebelum "settings get secure icon_blacklist"
+adb shell settings put secure enabled_accessibility_services none; sleep 4
+cek mati "settings get secure icon_blacklist"
+app; atas layanan_mati
+adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 6
+cek lagi "settings get secure icon_blacklist"
+atas layanan_lagi
 
-tanda mulai-ulang
-adb reboot; sleep 20; adb wait-for-device
-for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-sleep 30; adb logcat -G 16M; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; lepas
-kirim --ei ikon 3; app; sleep 8; penuh r1_tanpa_shizuku; bendera sesudahulang
-cepat; adb shell input swipe 540 1700 540 800 600; sleep 1; besar qc_ulang
-shizuku; sleep 12; app; sleep 6; penuh r2_shizuku_lagi; bendera shizukulagi
-
-tanda hp-720
-adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall; sleep 3
-adb shell wm size 720x1600; adb shell wm density 320; sleep 10
-kirim --ei ikon 5; app; sleep 8; penuh h1 110; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp.jpg; gambar hp
-terang; sleep 7; penuh h2 110
-rumah; sleep 6; penuh h3 110
-atur barSize 80; sleep 4; penuh h4 110; atur barSize 40
-dinding; adb shell input swipe 612 5 612 700 250; sleep 2.5; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
-adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
+jumlah() { adb shell dumpsys notification --noredact | grep -cE "NotificationRecord.*$P.*id=7 "; }
+pesan() { kirim --ei notif $1; }
+kartu() { adb exec-out screencap -p > $1.png; convert $1.png -crop 1080x620+0+0 -resize 360x -bordercolor red -border 2 $1.png; }
+for MODE in 0 1; do
+  tanda notif-mode-$MODE
+  atur notifyMode $MODE; atur noteRead 2; atur noteSpeed 0; saklar swipeClose true
+  [ $MODE = 0 ] && Y=300 || Y=220
+  dinding
+  # Lempar ke kiri setelah terbuka penuh.
+  pesan 1; sleep 2.5; kartu m1
+  rekam r_kiri$MODE 5; adb shell input swipe 700 $Y 150 $Y 180; film r_kiri$MODE 0.9 2.4 330; sleep 1; kartu m2
+  cek tersimpan-kiri "dumpsys notification --noredact | grep -cE 'NotificationRecord.*$P'"
+  pesan 2; sleep 2.5; adb shell input swipe 380 $Y 950 $Y 180; sleep 0.8; kartu m3
+  rekam r_atas$MODE 5; sleep 0; pesan 3; sleep 1.8; adb shell input swipe 540 $Y 540 20 160; film r_atas$MODE 1 2.5 330; sleep 1; kartu m4
+  # Saat animasi buka masih berjalan.
+  kirim --ei notif 4; adb shell input swipe 700 $Y 120 $Y 150; sleep 0.8; kartu m5
+  sleep 6
+  # Setengah geser: harus kembali.
+  pesan 5; sleep 3; adb shell input swipe 540 $Y 660 $Y 900; sleep 0.8; kartu m6
+  rekam r_setengah$MODE 5; adb shell input swipe 540 $Y 640 $Y 700; film r_setengah$MODE 1.2 2.4 330
+  sleep 7; kartu m7
+  deret geser$MODE m1.png m2.png m3.png m4.png m5.png m6.png m7.png
+  tanda lama-2-detik-$MODE
+  atur noteRead 0; dinding; pesan 6; sleep 1.5; kartu d1; sleep 7; kartu d2
+  tanda lama-10-detik-$MODE
+  atur noteRead 8; dinding; pesan 7; sleep 9; kartu d3; sleep 8; kartu d4
+  tanda geser-mati-$MODE
+  atur noteRead 2; saklar swipeClose false; dinding; pesan 8; sleep 2.5; adb shell input swipe 700 $Y 150 $Y 180; sleep 0.8; kartu d5; sleep 8
+  saklar swipeClose true
+  deret lama$MODE d1.png d2.png d3.png d4.png d5.png
+done
+tanda cepat
+atur notifyMode 0; atur noteSpeed 1; dinding; rekam r_cepat 8; pesan 9; film r_cepat 1 2.5 330; sleep 6
+atur noteSpeed 0; dinding; rekam r_halus 8; pesan 10; film r_halus 1 2.5 330; sleep 6
+tanda geser-ke-dua-kali
+dinding; for i in 1 2 3 4 5; do kirim --ei notif $i; adb shell input swipe 700 300 100 300 120; sleep 0.4; done; sleep 4; kartu x1; kirim --ei notif 11; sleep 3; kartu x2; deret ulang x1.png x2.png; sleep 8
 
 tanda kembalikan
-cepat; ketuk "Kembalikan semua"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
+shizuku
+cepat; besar qc_akhir
+ketuk "Kembalikan semua"; sleep 6; besar sesudah_kembalikan
+cek daftar "settings get secure icon_blacklist"
+cek rekam "appops get $P PROJECT_MEDIA"
+cek overlay "appops get $P SYSTEM_ALERT_WINDOW"
+app; atas akhir
+tanda tab-lain
+rumah; adb shell am start -n $P/.MainActivity >/dev/null; sleep 4; ketuk "Tab Notifikasi"; besar tab_notif; ketuk "Tab Lanjut"; besar tab_lanjut
 echo "=== LOG ==="
-timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat" | tail -1500
+timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat|ikon notifikasi" | tail -900
 echo "=== CRASH ==="
-timeout 60 adb logcat -d | grep -E "AndroidRuntime|FATAL|ANR in|Exception.*controlcenter|at com.example.controlcenter" | grep -v "Using default boot image" | head -80
+timeout 60 adb logcat -d | grep -E "AndroidRuntime|FATAL|ANR in|Exception.*controlcenter|at com.example.controlcenter" | head -80
 echo "=== SELESAI ==="
 exit 0
