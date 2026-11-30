@@ -1082,7 +1082,6 @@ public class MainActivity extends Activity {
         LinearLayout together = card(8);
         ui.put(together, ui.switchRow(R.drawable.ui_layers, "Satu tema untuk semua",
                 "Panel, notifikasi, popup, volume, kapsul", one, on -> {
-                    int style = PopupGlass.chosen(this);
                     edit(e -> {
                         if (!on) e.putInt(CapGlass.STYLE, style);
                         e.putBoolean(CapGlass.ONE, on);
