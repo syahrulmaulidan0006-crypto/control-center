@@ -215,7 +215,7 @@ adb shell cmd notification disallow_listener $P/$P.MusicListener; sleep 3; rumah
 adb shell cmd notification allow_listener $P/$P.MusicListener; sleep 3
 adb shell settings put secure enabled_accessibility_services none; sleep 5; rumah; app; besar x12_masalah; geser; besar x13_masalah2
 adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8
-tab Tampilan; for i in 1 2 3 4 5 6; do ketuk "Getar halus"; ketuk "Satu tema untuk semua" >/dev/null; done
+rumah; app; ketuk "Popup volume, "; XY=$(lihat "Popup volume, "); for i in 1 2 3 4 5 6 7 8 9; do adb shell input tap $XY; sleep 1; done; sleep 2
 tab Tes; ketuk "=Ulang Getar sentuh"
 cek berkas "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
 cek penyiapan "run-as $P grep -E 'setupDone|modeB' shared_prefs/cc.xml"
