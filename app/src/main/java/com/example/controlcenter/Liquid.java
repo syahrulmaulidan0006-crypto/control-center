@@ -26,7 +26,7 @@ class Liquid {
 
     private final int bright, deep, floor;
 
-    private Liquid(int bright, int deep, int floor) {
+    Liquid(int bright, int deep, int floor) {
         this.bright = bright;
         this.deep = deep;
         this.floor = floor;

@@ -75,6 +75,8 @@ class StatusRow extends View {
     float d;
     String carrier = "";
     private String oldCarrier = "", network = "";
+    /** "4G" atau "5G" selagi data seluler menyala; kosong bila mati. */
+    String mobile = "";
     int signal, wifi = 2, battery, color;
     boolean charging;
     private boolean connected;
@@ -212,6 +214,9 @@ class StatusRow extends View {
                     kind = "Tanpa internet";
                 }
             }
+            mobile = Mobile.label(c, phone, airplane.want);
+            // Di panel, tulisan jaringan data menggantikan kata "Data".
+            if (!mobile.isEmpty() && !kind.equals("Tanpa internet")) kind = mobile;
             wireless.want = onWifi;
             // Saat mode pesawat, tulisan "Tanpa internet" tidak perlu diulang.
             wantInternet = !kind.isEmpty() && !airplane.want;
@@ -225,7 +230,8 @@ class StatusRow extends View {
             logged = now;
             Log.i("ControlCenter", "status: " + now);
         }
-        setContentDescription(carrier + " " + network + ", baterai " + battery + "%"
+        setContentDescription(carrier + " " + network
+                + (mobile.isEmpty() ? "" : ", data " + mobile) + ", baterai " + battery + "%"
                 + (charging ? ", mengisi daya" : "")
                 + (airplane.want ? ", mode pesawat" : "")
                 + (bluetooth.want ? ", Bluetooth menyala" : "")
@@ -487,9 +493,13 @@ class StatusRow extends View {
         float leftNeed = 27 * d + paint.measureText(carrier)
                 + (wireless.want ? 29 * d : 7 * d);
         float spare = width - rightNeed - leftNeed - 6 * d;
+        // Tulisan 4G atau 5G selalu tampil; bila sempit, nama operator yang dipendekkan.
+        boolean data = wantInternet && !mobile.isEmpty() && network.equals(mobile);
+        float label = data ? paint.measureText(network) : 0;
+        spare -= label;
         location.want = wantLocation && spare >= 18 * d;
         if (location.want) spare -= 18 * d;
-        internet.want = wantInternet && spare >= paint.measureText(network);
+        internet.want = data || wantInternet && spare >= paint.measureText(network);
         rotation.want = wantRotation;
 
         boolean moving = false;
@@ -540,7 +550,8 @@ class StatusRow extends View {
         x = 27 * d;
         carrierTurn = Math.min(1, carrierTurn + seconds * 3.2f);
         if (carrierTurn < 1) moving = true;
-        float room = Math.max(0, limit - x - (wireless.want ? 24 * d : 0));
+        float room = Math.max(0, limit - x - (wireless.want ? 24 * d : 0)
+                - (data ? label + 7 * d : 0));
         TextPaint measure = new TextPaint(paint);
         String name = TextUtils.ellipsize(carrier, measure, room,
                 TextUtils.TruncateAt.END).toString();

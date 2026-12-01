@@ -60,6 +60,10 @@ final class Ui {
 
     private int[] readAccents() {
         int a = Theme.accent(c) | 0xFF000000;
+        int[] themed = Theme.gradient(Theme.index(c));
+        if (themed != null) {
+            return new int[]{themed[0], mix(themed[0], themed[1], 0.5f), themed[1]};
+        }
         if (Theme.accent(c) == Theme.COLORS[0]) {
             return new int[]{0xFF4AA3FF, 0xFF1D74E6, 0xFF135CC8};
         }

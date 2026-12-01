@@ -25,10 +25,16 @@ public class ShellService extends IShell.Stub {
                 // Izin menulis pengaturan sistem, hanya untuk aplikasi ini.
                 return exec("pm", on ? "grant" : "revoke", "com.example.controlcenter",
                         "android.permission.WRITE_SECURE_SETTINGS");
-            case "noticons":
-                // Ikon notifikasi bawaan di status bar; kembali sendiri saat HP dimulai ulang.
+            // Ikon bawaan di status bar; kembali sendiri saat HP dimulai ulang.
+            case "icons_right":
+                // Sinyal, Wi-Fi, dan baterai saja.
                 return exec("cmd", "statusbar", "send-disable-flag",
-                        on ? "notification-icons" : "none");
+                        on ? "system-icons" : "none");
+            case "icons_all":
+                // Ditambah jam dan ikon notifikasi.
+                return on ? exec("cmd", "statusbar", "send-disable-flag", "system-icons",
+                        "clock", "notification-icons")
+                        : exec("cmd", "statusbar", "send-disable-flag", "none");
             case "overlay":
                 return exec("appops", "set", "com.example.controlcenter",
                         "SYSTEM_ALERT_WINDOW", on ? "allow" : "default");
@@ -65,6 +71,30 @@ public class ShellService extends IShell.Stub {
         }
         if (!"wpa2".equals(security) && !"wpa3".equals(security)) return -1;
         return exec("cmd", "wifi", "connect-network", ssid, security, password);
+    }
+
+    /** Hanya nama jaringan yang tersambung, dari keluaran perintah tetap. */
+    @Override public String wifiName() {
+        try {
+            Process p = new ProcessBuilder("cmd", "wifi", "status")
+                    .redirectErrorStream(true).start();
+            String found = "";
+            try (java.io.BufferedReader out = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(p.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = out.readLine()) != null) {
+                    String mark = "Wifi is connected to \"";
+                    int from = line.indexOf(mark), to = line.lastIndexOf('"');
+                    if (from >= 0 && to > from + mark.length() && found.isEmpty()) {
+                        found = line.substring(from + mark.length(), to);
+                    }
+                }
+            }
+            if (!p.waitFor(8, TimeUnit.SECONDS)) p.destroy();
+            return found;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** Argumen dikirim terpisah sehingga tidak ditafsirkan oleh shell. */

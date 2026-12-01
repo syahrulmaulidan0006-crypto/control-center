@@ -42,8 +42,12 @@ class IconBar {
             LEFT = "barLeft", LEFT_X = "barLeftX", COVER_LEFT = "barCoverLeft";
     /** Jarak terkecil dari tepi layar dalam dp, sama di kiri dan kanan. */
     static final int EDGE = 17;
-    /** Nomor penyalaan HP saat ikon notifikasi bawaan disembunyikan. */
-    private static final String QUIET = "barNoteBoot";
+    /** Nomor penyalaan HP saat ikon bawaan disembunyikan, dan seberapa banyak. */
+    private static final String QUIET = "barNoteBoot", LEVEL = "barQuiet";
+    /** Yang disembunyikan lewat Shizuku: tidak ada, sisi kanan, atau kedua sisi. */
+    static final int NONE = 0, RIGHT = 1, BOTH = 2;
+    /** Tambalan dipakai walau Shizuku melapor berhasil, untuk HP yang mengabaikannya. */
+    static final String FORCE = "barForceCover";
     /** Pilihan warna ikon. */
     static final int AUTO = 0, WHITE = 1, BLACK = 2;
     private static final String HIDDEN = "barHidden", BEFORE = "barBefore", KEY = "icon_blacklist";
@@ -71,30 +75,42 @@ class IconBar {
         return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
     }
 
-    /** Apakah ikon notifikasi bawaan sedang disembunyikan. Hilang saat HP dimulai ulang. */
-    static boolean quieted(Context c) {
-        return Prefs.of(c).getInt(QUIET, -1) == boot(c);
+    /** Yang sedang disembunyikan lewat Shizuku. Hilang saat HP dimulai ulang. */
+    static int level(Context c) {
+        return Prefs.of(c).getInt(QUIET, -1) == boot(c) ? Prefs.of(c).getInt(LEVEL, NONE)
+                : NONE;
     }
 
+    static boolean quieted(Context c) { return level(c) != NONE; }
+
+    /** Yang seharusnya disembunyikan menurut pengaturan sekarang. */
+    static int wanted(Context c) { return !on(c) ? NONE : leftWanted(c) ? BOTH : RIGHT; }
+
     /** Permintaan yang masih menunggu Shizuku; null bila tidak ada. */
-    private static Boolean pending;
+    private static Integer pending;
 
     /**
-     * Menyembunyikan atau memunculkan ikon notifikasi bawaan lewat Shizuku. Hasil true bila
-     * keadaannya sudah sesuai permintaan.
+     * Menyembunyikan atau memunculkan ikon bawaan lewat Shizuku. Hasil true bila keadaannya
+     * sudah sesuai permintaan.
      */
-    static void quiet(Context c, boolean want, java.util.function.Consumer<Boolean> done) {
+    static void quiet(Context c, int want, java.util.function.Consumer<Boolean> done) {
         // Selagi ada permintaan yang berjalan, catatan lama belum bisa dipercaya.
-        if (pending == null && want == quieted(c)) {
+        if (pending == null && want == level(c)) {
             done.accept(true);
             return;
         }
         Context app = c.getApplicationContext();
         pending = want;
-        Shell.run(app, shell -> shell.toggle("noticons", want), ok -> {
+        Shell.run(app, shell -> {
+            // Agar ikon kita tetap tampil saat layar mendatar dan hilang saat layar penuh.
+            if (want != NONE) shell.toggle("overlay", true);
+            return want == RIGHT ? shell.toggle("icons_right", true)
+                    : shell.toggle("icons_all", want == BOTH);
+        }, ok -> {
             if (ok) {
-                Prefs.of(app).edit().putInt(QUIET, want ? boot(app) : -1).commit();
-                Log.i("ControlCenter", "ikon notifikasi bawaan disembunyikan: " + want);
+                Prefs.of(app).edit().putInt(QUIET, want == NONE ? -1 : boot(app))
+                        .putInt(LEVEL, want).commit();
+                Log.i("ControlCenter", "ikon bawaan lewat Shizuku: " + want);
             }
             if (pending != null && pending == want) pending = null;
             done.accept(ok);
@@ -217,8 +233,8 @@ class IconBar {
                 return;
             }
             // Shizuku bisa baru menyala belakangan, misalnya sesudah HP dimulai ulang.
-            if (left != null && !quieted(service) && tries < 3 && Shell.ready()) {
-                hushNative(true);
+            if (level(service) != wanted(service) && tries < 3 && Shell.ready()) {
+                hushNative();
             }
             sample();
             handler.postDelayed(this, 4000);
@@ -235,31 +251,41 @@ class IconBar {
         remove();
         if (!on(service)) {
             restoreNative(service);
-            hushNative(false);
+            hushNative();
             return;
         }
         hideNative(service);
         tries = 0;
-        hushNative(leftWanted(service));
         add();
+        hushNative();
     }
 
-    private void hushNative(boolean want) {
+    private void hushNative() {
         if (asking) return;
         asking = true;
-        if (want && !quieted(service) && Shell.ready()) tries++;
+        int want = wanted(service);
+        if (want != level(service) && Shell.ready()) tries++;
         quiet(service, want, ok -> {
             asking = false;
             if (stopped) return;
             expose();
             // Pengaturan berubah selagi menunggu Shizuku.
-            if (ok && want != leftWanted(service)) hushNative(!want);
+            if (ok && want != wanted(service)) hushNative();
         });
     }
 
-    /** Tambalan sisi kiri dipakai selama jam atau ikon bawaan masih terlihat. */
+    /** Tambalan dipakai selama ikon bawaan masih terlihat. */
     private void expose() {
-        if (left != null) left.exposed(!permitted(service) || !quieted(service));
+        int hidden = level(service);
+        if (view != null) {
+            view.hushed(hidden >= RIGHT);
+            // Izin layar penuh baru diberikan bersama penyembunyian ikon.
+            if (probe == null) {
+                addProbe(view, service.getSystemService(DisplayManager.class)
+                        .getDisplay(Display.DEFAULT_DISPLAY));
+            }
+        }
+        if (left != null) left.exposed(hidden, !permitted(service) || hidden == NONE);
     }
 
     /** Resolusi atau ukuran tampilan diubah: ikon harus disusun ulang. */
@@ -283,7 +309,7 @@ class IconBar {
         stopped = true;
         remove();
         restoreNative(service);
-        quiet(service, false, ok -> { });
+        quiet(service, NONE, ok -> { });
         worker.shutdownNow();
     }
 
@@ -321,8 +347,12 @@ class IconBar {
         }
         width = Math.max(Math.round(120 * density),
                 Math.min(width, Math.round(230 * density)));
+        // Saat mendatar, poni berada di samping: ikon digeser sejauh itu ke dalam.
+        boolean sideways = screen.widthPixels > screen.heightPixels && cutout != null;
+        int inLeft = sideways ? cutout.getSafeInsetLeft() : 0;
+        int inRight = sideways ? cutout.getSafeInsetRight() : 0;
         BarView made = new BarView(service, height, width);
-        if (!place(made, width, height, density, Gravity.RIGHT)) return;
+        if (!place(made, width, height, density, Gravity.RIGHT, inRight)) return;
         view = made;
         screenShape = shape();
         if (leftWanted(service)) {
@@ -334,27 +364,29 @@ class IconBar {
             room = Math.max(Math.round(120 * density),
                     Math.min(room, Math.round(230 * density)));
             LeftBar other = new LeftBar(service, height, room, made);
-            if (place(other, room, height, density, Gravity.LEFT)) {
+            if (place(other, room, height, density, Gravity.LEFT, inLeft)) {
                 left = other;
                 made.peer = other;
-                expose();
                 Log.i("ControlCenter", "sisi kiri dipasang: " + room + "x" + height);
             }
         }
         made.covered(covered);
         made.shown = this::soon;
         addProbe(made, display);
+        expose();
         Log.i("ControlCenter", "ikon bar dipasang: " + width + "x" + height);
         handler.postDelayed(watch, 500);
     }
 
-    private boolean place(View made, int width, int height, float density, int side) {
+    private boolean place(View made, int width, int height, float density, int side,
+            int inset) {
         WindowManager.LayoutParams p = service.params(width,
                 height + Math.round(16 * density),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         p.gravity = Gravity.TOP | side;
+        p.x = inset;
         try { wm.addView(made, p); }
         catch (RuntimeException e) {
             Log.w("ControlCenter", "ikon bar gagal dipasang: " + e);

@@ -59,8 +59,10 @@ class VerticalSlider extends View {
         this.covered = Theme.onWhite(context);
         boolean wet = Prefs.is(context, "liquid", true);
         // Objek sendiri tiap slider agar kuas dan jalurnya tidak dipakai bersama.
-        this.liquid = !wet ? null : iconRes == R.drawable.ic_volume ? Liquid.blue()
-                : iconRes == R.drawable.ic_sun ? Liquid.amber() : null;
+        boolean volume = iconRes == R.drawable.ic_volume;
+        Liquid themed = Theme.liquid(context, volume);
+        this.liquid = !wet || !volume && iconRes != R.drawable.ic_sun ? null
+                : themed != null ? themed : volume ? Liquid.blue() : Liquid.amber();
     }
 
     /** Ikon berbeda untuk nilai nol dan rendah. */

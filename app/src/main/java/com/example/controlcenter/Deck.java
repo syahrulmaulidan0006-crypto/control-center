@@ -27,12 +27,21 @@ class Deck extends FrameLayout {
     private VelocityTracker velocity;
     private float grabX, grabMoved;
     private final Dots dots;
+    private View wash;
     private ValueAnimator slide;
     private float moved;
 
     Deck(Context context, Sheet first) {
         super(context);
         current = first;
+        // Semburat warna tema, di atas latar dan di bawah isi halaman.
+        android.graphics.drawable.Drawable washed = Theme.wash(context);
+        if (washed != null) {
+            wash = new View(context);
+            wash.setBackground(washed);
+            wash.setAlpha(0);
+            addView(wash, new LayoutParams(-1, -1));
+        }
         addView(first, new LayoutParams(-1, -1));
         dots = new Dots(context);
         dots.position = place(first);
@@ -57,6 +66,7 @@ class Deck extends FrameLayout {
     void fade(float shown) {
         shownNow = shown;
         dots.setAlpha(shown);
+        if (wash != null) wash.setAlpha(Math.max(0, Math.min(1, shown * 1.4f)));
         if (getBackground() != null) {
             getBackground().setAlpha(Math.round(255 * Math.max(0, Math.min(1, shown * 1.4f))));
         }

@@ -37,6 +37,8 @@ class MusicCard extends LinearLayout {
     private boolean listening, fadeArt;
     /** Versi besar dipakai di jendela mengambang. */
     private final boolean big;
+    /** Kotak sempit, misalnya di layar 16:9: huruf dan tombol dikecilkan agar muat. */
+    private final boolean small;
     private final int artPadding;
     private Boolean shownPlaying;
     private Runnable onOpen = () -> { };
@@ -65,10 +67,12 @@ class MusicCard extends LinearLayout {
             Runnable closePanel, boolean big) {
         super(context);
         this.big = big;
+        small = !big && side < dp(132);
         audio = context.getSystemService(AudioManager.class);
         sessions = context.getSystemService(MediaSessionManager.class);
         setOrientation(VERTICAL);
         if (big) setPadding(dp(22), dp(22), dp(22), dp(14));
+        else if (small) setPadding(dp(8), dp(8), dp(8), dp(4));
         else setPadding(dp(12), dp(12), dp(12), dp(6));
 
         // Atas: sampul kecil di kiri, tombol keluaran suara di kanan.
@@ -92,13 +96,17 @@ class MusicCard extends LinearLayout {
         // supaya judul, artis, dan tombol tetap muat.
         int words = Math.round(40 * getResources().getDisplayMetrics().scaledDensity);
         int artSize = Math.max(dp(36), Math.min(dp(66), side - dp(62) - words));
+        if (small) {
+            words = Math.round(30 * getResources().getDisplayMetrics().scaledDensity);
+            artSize = Math.max(dp(26), Math.min(dp(40), side - dp(44) - words));
+        }
         if (big) {
             // Gambar artis besar di tengah, dibatasi tinggi layar agar semua muat.
             artSize = Math.min(side - dp(44),
                     Math.round(getResources().getDisplayMetrics().heightPixels * 0.34f));
             top.setGravity(Gravity.CENTER);
         }
-        artPadding = big ? artSize / 4 : dp(10);
+        artPadding = big ? artSize / 4 : small ? artSize / 5 : dp(10);
         top.addView(art, new LayoutParams(artSize, artSize));
         if (!big) top.addView(new View(context), new LayoutParams(0, 1, 1));
         ImageView out = new ImageView(context);
@@ -110,17 +118,20 @@ class MusicCard extends LinearLayout {
             pop(v);
             output.accept(controller == null ? null : controller.getPackageName());
         });
-        if (!big) top.addView(out, new LayoutParams(dp(30), dp(30)));
+        if (!big) {
+            int round = dp(small ? 26 : 30);
+            top.addView(out, new LayoutParams(round, round));
+        }
         addView(top, new LayoutParams(-1, -2));
         addView(new View(context), big ? new LayoutParams(1, dp(18))
                 : new LayoutParams(1, 0, 1));
 
-        title = line(big ? 20 : 15, Color.WHITE);
+        title = line(big ? 20 : small ? 12 : 15, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
         title.setMarqueeRepeatLimit(-1);
         title.setSelected(true);
-        artist = line(big ? 15 : 12, 0xB3FFFFFF);
+        artist = line(big ? 15 : small ? 10 : 12, 0xB3FFFFFF);
         if (big) {
             title.setGravity(Gravity.CENTER);
             artist.setGravity(Gravity.CENTER);
@@ -133,11 +144,11 @@ class MusicCard extends LinearLayout {
         LinearLayout buttons = new LinearLayout(context);
         buttons.setGravity(Gravity.CENTER);
         previous = button(buttons, R.drawable.ic_previous, "Sebelumnya",
-                KeyEvent.KEYCODE_MEDIA_PREVIOUS, 10);
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS, small ? 8 : 10);
         play = button(buttons, R.drawable.ic_play, "Putar atau jeda",
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 5);
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, small ? 4 : 5);
         next = button(buttons, R.drawable.ic_next, "Berikutnya",
-                KeyEvent.KEYCODE_MEDIA_NEXT, 10);
+                KeyEvent.KEYCODE_MEDIA_NEXT, small ? 8 : 10);
         addView(buttons, new LayoutParams(-1, -2));
         if (big) {
             out.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -276,7 +287,7 @@ class MusicCard extends LinearLayout {
         b.setPadding(dp(inset), dp(inset), dp(inset), dp(inset));
         b.setOnClickListener(v -> { Haptic.click(getContext()); pop(v); send(key); });
         if (big) b.setPadding(dp(inset + 4), dp(inset + 4), dp(inset + 4), dp(inset + 4));
-        row.addView(b, new LayoutParams(0, dp(big ? 64 : 40), 1));
+        row.addView(b, new LayoutParams(0, dp(big ? 64 : small ? 30 : 40), 1));
         return b;
     }
 

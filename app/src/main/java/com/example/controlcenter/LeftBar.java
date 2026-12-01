@@ -26,6 +26,8 @@ class LeftBar extends View {
     private final int barHeight, barWidth, colorMode;
     private final float density, padding, lift;
     private final boolean manual;
+    private final boolean forced;
+    private int hidden;
     private final BarView right;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Ikon yang sudah dimuat, dan kapan pertama kali tampil. */
@@ -54,6 +56,8 @@ class LeftBar extends View {
         density = context.getResources().getDisplayMetrics().density;
         colorMode = Prefs.of(context).getInt(IconBar.COLOR, IconBar.AUTO);
         manual = Prefs.is(context, IconBar.COVER_LEFT, false);
+        forced = Prefs.is(context, IconBar.FORCE, false);
+        hidden = IconBar.level(context);
         float start = Math.max(Math.max(dimen("status_bar_padding_start"),
                 dimen("rounded_corner_content_padding")), IconBar.EDGE * density);
         // Geseran: 30 di tengah; makin besar makin ke kanan.
@@ -72,15 +76,21 @@ class LeftBar extends View {
         return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
-    void exposed(boolean value) {
-        if (exposed == value) return;
-        exposed = value;
-        Log.i("ControlCenter", "sisi kiri ditutup tambalan: " + (value || manual));
+    /** level: yang disembunyikan lewat Shizuku. open: jam bawaan mungkin masih terlihat. */
+    void exposed(int level, boolean open) {
+        if (hidden == level && exposed == open) return;
+        hidden = level;
+        exposed = open;
+        Log.i("ControlCenter", "sisi kiri ditutup tambalan: " + cover());
         invalidate();
     }
 
+    private boolean cover() {
+        return forced || hidden < IconBar.BOTH && (manual || exposed);
+    }
+
     boolean needsBackdrop() {
-        return !right.away() && (manual || exposed || colorMode == IconBar.AUTO);
+        return !right.away() && (cover() || colorMode == IconBar.AUTO);
     }
 
     void backdrop(int color) {
@@ -162,10 +172,10 @@ class LeftBar extends View {
         }
         int ink = StatusRow.mix(0xFFFFFFFF, DARK, tint);
         if (alpha < 1) {
-            alpha = Math.min(1, alpha + seconds * 5);
+            alpha = Math.min(1, alpha + seconds * 8);
             moving = true;
         }
-        if (manual || exposed) {
+        if (cover()) {
             paint.reset();
             paint.setColor(under | 0xFF000000);
             // Dua baris teratas dibiarkan agar warna latarnya tetap bisa dibaca.

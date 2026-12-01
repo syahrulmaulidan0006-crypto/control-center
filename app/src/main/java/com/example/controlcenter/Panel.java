@@ -27,8 +27,11 @@ class Panel extends Sheet {
     private final List<TileView> tiles = new ArrayList<>();
     private final List<TextView> states = new ArrayList<>();
     private final List<Item> stateItems = new ArrayList<>();
-    private final int width, unit, gap;
+    private final int width, unit;
+    private int gap;
     private final boolean land;
+    /** Layar pendek seperti 16:9 tegak: jarak dirapatkan agar tidak perlu digulir. */
+    private boolean tight;
     private View connections;
     private FrameLayout middle, shortcuts;
     private final List<TileView> custom = new ArrayList<>();
@@ -37,6 +40,8 @@ class Panel extends Sheet {
     private FrameLayout expanded, popup;
     private boolean collapsing;
     private View source;
+
+    private final WifiName wifiName;
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -48,6 +53,7 @@ class Panel extends Sheet {
     Panel(OverlayService service, Controls controls) {
         super(service);
         this.controls = controls;
+        wifiName = new WifiName(service, () -> refresh(true));
         DisplayMetrics screen = getResources().getDisplayMetrics();
         // Layar mendatar (mode game): tiga kolom yang pas tanpa perlu digulir.
         land = screen.widthPixels > screen.heightPixels;
@@ -59,6 +65,15 @@ class Panel extends Sheet {
         } else {
             int max = Math.min(screen.widthPixels - dp(44), dp(400));
             int cell = (max - 3 * gap) / 4;
+            // Baris kisi: koneksi, slider, lalu tombol di bawahnya.
+            int rows = 4 + Math.min(4, rowsBelow(service));
+            int roomy = dp(40 + 40 + 30 + 16) + rows * (cell + dp(14));
+            tight = roomy > screen.heightPixels;
+            if (tight) {
+                gap = dp(11);
+                int fit = (screen.heightPixels - dp(16 + 22 + 24 + 10)) / rows - gap;
+                cell = Math.max(dp(48), Math.min((max - 3 * gap) / 4, fit));
+            }
             unit = cell;
             width = cell * 4 + gap * 3;
         }
@@ -73,13 +88,14 @@ class Panel extends Sheet {
         box.setOnLongClickListener(v -> { edit(); return true; });
 
         FrameLayout wrap = new FrameLayout(service);
-        wrap.setPadding(0, dp(land ? 14 : 40), 0, dp(land ? 8 : 40));
+        wrap.setPadding(0, dp(land ? 14 : tight ? 16 : 40), 0,
+                dp(land ? 8 : tight ? 22 : 40));
         wrap.setClipChildren(false);
         LinearLayout page = new LinearLayout(service);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setClipChildren(false);
         LinearLayout.LayoutParams statusSize = new LinearLayout.LayoutParams(-1, dp(24));
-        statusSize.bottomMargin = dp(land ? 6 : 16);
+        statusSize.bottomMargin = dp(land ? 6 : tight ? 10 : 16);
         LinearLayout header = new LinearLayout(service);
         header.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageView add = new android.widget.ImageView(service);
@@ -90,7 +106,7 @@ class Panel extends Sheet {
         add.setOnClickListener(v -> edit());
         Motion.press(add);
         LinearLayout.LayoutParams addSize = new LinearLayout.LayoutParams(
-                dp(land ? 24 : 30), dp(land ? 24 : 30));
+                dp(land || tight ? 24 : 30), dp(land || tight ? 24 : 30));
         addSize.rightMargin = dp(10);
         header.addView(add, addSize);
         header.addView(new StatusRow(service), new LinearLayout.LayoutParams(0, dp(24), 1));
@@ -161,8 +177,28 @@ class Panel extends Sheet {
         }
         for (int i = 0; i < states.size(); i++) {
             Item item = stateItems.get(i);
-            states.get(i).setText(controls.isOn(item) ? "Aktif" : "Mati");
+            boolean on = controls.isOn(item);
+            String text = on ? "Aktif" : "Mati";
+            if (on && item == Item.WIFI) {
+                String name = wifiName.get();
+                if (name != null) text = name;
+            }
+            states.get(i).setText(text);
         }
+    }
+
+    /** Banyaknya baris kisi bawah yang diperlukan tombol pilihan pengguna. */
+    private static int rowsBelow(android.content.Context c) {
+        Pack beside = new Pack(2, 2), below = new Pack(4, 0);
+        int rows = 0;
+        for (Item item : Item.load(c)) {
+            int size = Item.size(c, item);
+            int w = Item.SPANS[size][0], h = Item.SPANS[size][1];
+            if (beside.place(w, h) != null) continue;
+            int[] at = below.place(w, h);
+            if (at != null) rows = Math.max(rows, at[1] + h);
+        }
+        return rows;
     }
 
     // ---------------------------------------------------------------- Bagian panel
@@ -413,7 +449,9 @@ class Panel extends Sheet {
             name.setPadding(0, dp(6), 0, 0);
             cell.addView(name);
             TextView state = text("", 11, 0xB3FFFFFF);
-            cell.addView(state);
+            // Nama jaringan yang panjang dipotong rapi, tidak melebar ke sebelah.
+            state.setPadding(dp(6), 0, dp(6), 0);
+            cell.addView(state, new LinearLayout.LayoutParams(-1, -2));
             states.add(state);
             stateItems.add(item);
             GridLayout.LayoutParams p = new GridLayout.LayoutParams();
