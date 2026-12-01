@@ -89,7 +89,11 @@ public class OverlayService extends AccessibilityService {
     private IconBar icons;
 
     private void iconsCovered() {
-        if (icons != null) icons.covered(panel != null || charging != null);
+        // Ikon kita bertahan sampai panel cukup pekat, dan kembali selagi panel menutup.
+        if (icons != null) {
+            icons.covered(charging != null
+                    || panel != null && panel.progress() > (closing ? 0.35f : 0.2f));
+        }
     }
 
     /** Panel atau popup sedang tampil, jadi kapsul menyingkir. */
@@ -473,7 +477,7 @@ public class OverlayService extends AccessibilityService {
     @Override public boolean onUnbind(Intent intent) {
         if (icons != null) {
             IconBar.restoreNative(this);
-            IconBar.quiet(this, false, ok -> { });
+            IconBar.quiet(this, IconBar.NONE, ok -> { });
         }
         return super.onUnbind(intent);
     }
@@ -760,6 +764,7 @@ public class OverlayService extends AccessibilityService {
     void drag(float progress) {
         if (panel == null) return;
         panel.setProgress(progress);
+        iconsCovered();
         deck.fade(Math.max(0, Math.min(1, progress)));
         if (Build.VERSION.SDK_INT >= 31) {
             int target = Math.max(1, Math.round(
@@ -846,6 +851,7 @@ public class OverlayService extends AccessibilityService {
         if (panel == null || closing) return;
         animateTo(0, this::removePanel);
         closing = true;
+        iconsCovered();
     }
 
     private void removePanel() {

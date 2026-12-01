@@ -21,7 +21,9 @@ import android.view.WindowInsets;
 class BarView extends StatusRow {
     private static final int DARK = 0xFF111318;
     private final int barHeight, barWidth, colorMode;
-    private final boolean badges, cover;
+    private final boolean badges, manual, forced;
+    /** Ikon bawaan sisi ini sudah disembunyikan lewat Shizuku. */
+    private boolean hushed;
     private final float density, padding, lift, size;
     private final Mark alarm, silent, quiet, moon, vpn;
     private final Mark[] extras, smalls;
@@ -42,7 +44,9 @@ class BarView extends StatusRow {
         density = context.getResources().getDisplayMetrics().density;
         colorMode = Prefs.of(context).getInt(IconBar.COLOR, IconBar.AUTO);
         badges = Prefs.is(context, IconBar.BADGES, true);
-        cover = Prefs.is(context, IconBar.COVER, false);
+        manual = Prefs.is(context, IconBar.COVER, false);
+        forced = Prefs.is(context, IconBar.FORCE, false);
+        hushed = IconBar.level(context) >= IconBar.RIGHT;
         int end = Math.max(dimen("status_bar_padding_end"),
                 dimen("rounded_corner_content_padding"));
         end = Math.max(end, Math.round(IconBar.EDGE * density));
@@ -114,7 +118,19 @@ class BarView extends StatusRow {
 
     float scale() { return scale; }
 
-    boolean needsBackdrop() { return !full && !hidden && (cover || colorMode == IconBar.AUTO); }
+    /** Tambalan tidak diperlukan bila ikon bawaan sudah benar-benar disembunyikan. */
+    private boolean cover() { return forced || manual && !hushed; }
+
+    void hushed(boolean value) {
+        if (hushed == value) return;
+        hushed = value;
+        Log.i("ControlCenter", "sisi kanan ditutup tambalan: " + cover());
+        invalidate();
+    }
+
+    boolean needsBackdrop() {
+        return !full && !hidden && (cover() || colorMode == IconBar.AUTO);
+    }
 
     void backdrop(int color) {
         if (color == under) return;
@@ -167,6 +183,7 @@ class BarView extends StatusRow {
         float wide = 31;
         if (!inside && spare) wide += paint.measureText(battery + "%") + 5;
         wide += 5 + 17;
+        if (!mobile.isEmpty()) wide += paint.measureText(mobile) * 12 / 13 + 3;
         if (wireless.want) wide += 20;
         for (Mark m : new Mark[]{hotspot, bluetooth}) if (m.want) wide += 20;
         if (badges && saver.want) wide += 20;
@@ -217,12 +234,13 @@ class BarView extends StatusRow {
         if (peer != null && scale != last) peer.invalidate();
 
         if (shownAlpha < 1) {
-            shownAlpha = Math.min(1, shownAlpha + seconds * 5);
+            shownAlpha = Math.min(1, shownAlpha + seconds * 8);
             moving = true;
         }
         c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * shownAlpha));
         float mid = barHeight / 2f + lift;
         float right = getWidth() - padding;
+        boolean cover = cover();
         if (cover) {
             float wide = Math.max(need(spare) * d + padding, 125 * density);
             paint.setColor(under | 0xFF000000);
@@ -265,6 +283,14 @@ class BarView extends StatusRow {
             }
         }
         x -= 20 * d;
+        // Jaringan data di samping sinyal; hilang saat data dimatikan.
+        if (!mobile.isEmpty() && flying < 0.5f) {
+            paint.setTextSize(12 * d);
+            float wide = paint.measureText(mobile);
+            text(c, mobile, x - wide + 2 * d,
+                    mid - (paint.ascent() + paint.descent()) / 2, ink, 1);
+            x -= wide + 2 * d;
+        }
 
         float online = wireless.shown();
         if (online > 0.01f) {

@@ -141,7 +141,7 @@ tab Tampilan; ketuk "Satu tema untuk semua"; ketuk "Gaya kaca: Liquid Glass"; ke
 atur frostStrength 50
 
 penuh() { adb exec-out screencap -p > $1.png; convert $1.png -crop $(adb shell wm size | tail -1 | grep -oE '[0-9]+x' | tr -d x)x${2:-90}+0+0 -resize 900x -quality 85 $1.jpg; gambar $1; }
-bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
+bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden|Quiet)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
 pos() { adb shell cmd notification post -S bigtext -t Judul tag$1 "Isi $1" >/dev/null; sleep 1; }
 
 tanda awal
@@ -253,6 +253,38 @@ GX=540; GY1=1600; GY2=1000
 saklar setupDone true
 dinding; adb shell input swipe 612 5 612 700 250; sleep 2.5; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
 adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
+
+tanda versi-41
+lebar() { adb exec-out screencap -p > $1.png; convert $1.png -resize 960x960 -quality 68 $1.jpg; gambar $1; }
+cek versi "dumpsys package $P | grep -E 'versionName|versionCode'"
+for i in 7 8 9 10 11 12 13 14; do atur color $i; dinding; buka 85 250; besar w$i; tutup; done
+atur color 0
+tab Tampilan; ketuk "Warna Samudra"; sleep 2; besar w_pilih
+cek warna-pilih "run-as $P grep -E 'name=.color' shared_prefs/cc.xml"
+ketuk "Warna Biru"; sleep 2
+
+tanda koneksi
+dinding; buka 85 250; adb shell input tap 298 440; sleep 2; besar n1_koneksi; tutup; tutup
+adb shell svc wifi disable; adb shell svc data enable; sleep 10
+app; sleep 4; penuh n2_data_nyala
+dinding; buka 85 250; besar n2_panel; adb shell input tap 298 440; sleep 2; besar n2_koneksi; tutup; tutup
+adb shell svc data disable; sleep 8; app; sleep 4; penuh n3_data_mati
+dinding; buka 85 250; besar n3_panel; tutup
+adb shell svc data enable; adb shell svc wifi enable; sleep 10; app; sleep 4; penuh n4_wifi_lagi
+
+tanda rasio-169
+adb shell wm size 720x1280; adb shell wm density 320; sleep 10
+atur color 7; dinding; adb shell input swipe 612 3 612 600 250; sleep 2.5; besar q1_tegak
+adb shell input tap 200 280; sleep 2; besar q2_tegak_koneksi; tutup; tutup
+app; sleep 4; penuh q3_bar_tegak
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 8
+app; sleep 5; lebar q4_app_mendatar; penuh q5_bar_mendatar 70
+dinding; sleep 2; lebar q6_layar_penuh
+terang; sleep 6; lebar q7_bar_di_setelan
+adb shell input swipe 1100 3 1100 600 250; sleep 2.5; lebar q8_panel_mendatar
+tutup; dinding; adb shell input swipe 1100 3 1100 600 250; sleep 2.5; lebar q9_panel_mendatar_dinding; tutup
+adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 8
+atur color 0; app; sleep 5; penuh q10_balik
 
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1

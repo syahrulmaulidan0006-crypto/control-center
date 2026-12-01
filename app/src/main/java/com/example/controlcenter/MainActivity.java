@@ -583,6 +583,9 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
                 break;
+            case PHONE:
+                requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1);
+                break;
             case BLUETOOTH:
                 if (Build.VERSION.SDK_INT >= 31) {
                     requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
@@ -660,7 +663,7 @@ public class MainActivity extends Activity {
     /** Hal yang kurang tetapi tidak menghentikan aplikasi. */
     private List<Object[]> waiting() {
         List<Object[]> out = new ArrayList<>();
-        boolean icons = IconBar.on(this) && IconBar.leftWanted(this) && !IconBar.quieted(this);
+        boolean icons = IconBar.on(this) && IconBar.level(this) != IconBar.wanted(this);
         if (!Shell.ready() && (Prefs.is(this, "modeB", false) || icons)) {
             out.add(new Object[]{Need.SHIZUKU, "Shizuku belum berjalan",
                     "Jalankan lagi setelah HP dimulai ulang"});
@@ -1141,7 +1144,7 @@ public class MainActivity extends Activity {
         dots.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
         LinearLayout row = ui.line();
         int chosen = colorIndex();
-        for (int i = 0; i < Theme.COLORS.length; i++) {
+        for (int i = 0; i < Theme.FIRST; i++) {
             int index = i;
             FrameLayout cell = new FrameLayout(this);
             View dot = new View(this);
@@ -1161,6 +1164,46 @@ public class MainActivity extends Activity {
             row.addView(cell, new LinearLayout.LayoutParams(0, ui.dp(44), 1));
         }
         dots.addView(row);
+
+        head("Tema warna baru");
+        LinearLayout themes = card(8);
+        themes.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
+        LinearLayout four = null;
+        for (int i = Theme.FIRST; i < Theme.COLORS.length; i++) {
+            int index = i;
+            if ((i - Theme.FIRST) % 4 == 0) {
+                four = ui.line();
+                themes.addView(four);
+            }
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            View dot = new View(this);
+            int[] shades = Theme.gradient(i);
+            // Pelangi diperlihatkan dengan beberapa warnanya sekaligus.
+            GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    i == Theme.COLORS.length - 1
+                            ? new int[]{0xFFEF4444, 0xFFFB8C1A, 0xFF22A94F, 0xFF1E88F5,
+                                    0xFF7C3AED}
+                            : shades);
+            d.setShape(GradientDrawable.OVAL);
+            d.setStroke(ui.dp(i == chosen ? 3 : 1), i == chosen ? Ui.GREEN : 0x99FFFFFF);
+            dot.setBackground(d);
+            cell.addView(dot, new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)));
+            TextView name = ui.text(Theme.NAMES[i], 11,
+                    i == chosen ? Ui.GREEN : Ui.WHITE, i == chosen);
+            name.setGravity(Gravity.CENTER);
+            name.setSingleLine(true);
+            name.setPadding(0, ui.dp(4), 0, 0);
+            cell.addView(name);
+            cell.setContentDescription("Warna " + Theme.NAMES[i]
+                    + (i == chosen ? ", dipakai" : ""));
+            ui.click(cell, () -> {
+                put("color", index);
+                rebuild();
+            });
+            four.addView(cell, new LinearLayout.LayoutParams(0, ui.dp(66), 1));
+        }
 
         LinearLayout more = card(10);
         toggle(more, R.drawable.ui_fill, "Isian cairan pada penggeser", null, "liquid", true);
@@ -1233,7 +1276,7 @@ public class MainActivity extends Activity {
         boolean cover = Prefs.is(this, IconBar.COVER, false)
                 || Prefs.is(this, IconBar.COVER_LEFT, false);
         ui.put(first, ui.switchRow(R.drawable.ui_cover, "Ikon dobel? Tutup bawaan",
-                "Satu saklar untuk kiri dan kanan", cover, next -> {
+                "Dipakai saat Shizuku tidak aktif", cover, next -> {
                     edit(e -> e.remove(COVER_AUTO).putBoolean(IconBar.COVER, next)
                             .putBoolean(IconBar.COVER_LEFT, next));
                 }));
@@ -1241,8 +1284,12 @@ public class MainActivity extends Activity {
             ui.add(root, ui.button("Beri akses notifikasi", true, 48,
                     () -> request(Need.LISTENER)), 10);
         }
-        note(root, "Tanpa Shizuku, atau sesudah HP dimulai ulang, ikon bawaan ditutup tambalan. "
-                + "Matikan ikon kita sebelum menghapus aplikasi.", Ui.SOFT, 8);
+        ui.put(first, ui.switchRow(R.drawable.ui_full, "Paksa tambalan",
+                "Hanya bila ikon bawaan masih terlihat", Prefs.is(this, IconBar.FORCE, false),
+                next -> put(IconBar.FORCE, next)));
+        note(root, "Selama Shizuku aktif, ikon bawaan disembunyikan tanpa tambalan. Sesudah HP "
+                + "dimulai ulang, jalankan Shizuku lagi. Matikan ikon kita sebelum menghapus "
+                + "aplikasi.", Ui.SOFT, 8);
         head("Gaya baterai");
         choose("Gaya baterai", new String[]{"Angka di dalam", "Persen di luar"},
                 new int[]{R.drawable.ui_battery, R.drawable.ui_percent}, IconBar.BATTERY,
@@ -1276,12 +1323,12 @@ public class MainActivity extends Activity {
 
     /** Layanan yang memunculkannya bila sedang berjalan, agar tidak diurus dua tempat. */
     private void showNotificationIcons() {
-        if (!IconBar.quieted(this)) return;
+        if (IconBar.level(this) == IconBar.wanted(this)) return;
         if (!Shell.ready()) {
-            toast("Ikon notifikasi bawaan kembali setelah HP dimulai ulang atau saat "
+            toast("Ikon bawaan kembali setelah HP dimulai ulang atau saat "
                     + "Shizuku aktif");
         } else if (!running()) {
-            IconBar.quiet(this, false, ok -> { });
+            IconBar.quiet(this, IconBar.wanted(this), ok -> { });
         }
     }
 
@@ -1337,7 +1384,7 @@ public class MainActivity extends Activity {
         refreshService();
         main.post(this::rebuild);
         // Layanan menyembunyikan ikon bawaan sesaat kemudian; halaman ini menyusul.
-        if (IconBar.leftWanted(this) && !IconBar.quieted(this) && Shell.ready()) {
+        if (IconBar.level(this) != IconBar.wanted(this) && Shell.ready()) {
             main.postDelayed(this::rebuild, 1800);
         }
     }

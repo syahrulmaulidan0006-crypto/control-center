@@ -75,6 +75,8 @@ class StatusRow extends View {
     float d;
     String carrier = "";
     private String oldCarrier = "", network = "";
+    /** "4G" atau "5G" selagi data seluler menyala; kosong bila mati. */
+    String mobile = "";
     int signal, wifi = 2, battery, color;
     boolean charging;
     private boolean connected;
@@ -212,6 +214,9 @@ class StatusRow extends View {
                     kind = "Tanpa internet";
                 }
             }
+            mobile = Mobile.label(c, phone, airplane.want);
+            // Di panel, tulisan jaringan data menggantikan kata "Data".
+            if (!mobile.isEmpty() && !kind.equals("Tanpa internet")) kind = mobile;
             wireless.want = onWifi;
             // Saat mode pesawat, tulisan "Tanpa internet" tidak perlu diulang.
             wantInternet = !kind.isEmpty() && !airplane.want;
@@ -225,7 +230,8 @@ class StatusRow extends View {
             logged = now;
             Log.i("ControlCenter", "status: " + now);
         }
-        setContentDescription(carrier + " " + network + ", baterai " + battery + "%"
+        setContentDescription(carrier + " " + network
+                + (mobile.isEmpty() ? "" : ", data " + mobile) + ", baterai " + battery + "%"
                 + (charging ? ", mengisi daya" : "")
                 + (airplane.want ? ", mode pesawat" : "")
                 + (bluetooth.want ? ", Bluetooth menyala" : "")

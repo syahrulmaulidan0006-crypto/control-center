@@ -22,6 +22,10 @@ class TileView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Drawable icon;
     private final int accent, onAccent;
+    /** Gradasi tema; null bila warnanya polos. */
+    private final int[] shades;
+    private android.graphics.Shader shade;
+    private float shadeX, shadeY, shadeR;
     private boolean on;
     /** Tombol 2x2: ikon di atas, nama di bawah. */
     boolean large;
@@ -35,6 +39,7 @@ class TileView extends View {
         this.item = item;
         accent = Theme.accent(context);
         onAccent = Theme.onAccent(context);
+        shades = Theme.gradient(context, item);
         setIcon(item.icon);
         setContentDescription(item.label);
         wave1 = () -> setIcon(R.drawable.ic_wifi1);
@@ -174,7 +179,9 @@ class TileView extends View {
         Glass.draw(c, paint, circle, r, d, 0x1FFFFFFF);
         if (fill > 0) {
             paint.setColor(Theme.alpha(accent, 0xE0));
+            if (shades != null) paint.setShader(shade(cx, cy, r));
             c.drawCircle(cx, cy, r * fill, paint);
+            paint.setShader(null);
             Glass.shine(c, paint, circle, r, d);
         }
         Frost.end();
@@ -202,6 +209,18 @@ class TileView extends View {
                     y + 13.7f * unit, paint);
         }
         c.restore();
+    }
+
+    private android.graphics.Shader shade(float cx, float cy, float r) {
+        if (shade == null || cx != shadeX || cy != shadeY || r != shadeR) {
+            shadeX = cx;
+            shadeY = cy;
+            shadeR = r;
+            shade = new android.graphics.LinearGradient(cx - r * 0.5f, cy - r,
+                    cx + r * 0.5f, cy + r, Theme.alpha(shades[0], 0xF0),
+                    Theme.alpha(shades[1], 0xF0), android.graphics.Shader.TileMode.CLAMP);
+        }
+        return shade;
     }
 
     /** Cincin pancaran untuk tombol nirkabel dan daya saat disentuh atau berubah. */
