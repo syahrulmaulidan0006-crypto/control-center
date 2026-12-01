@@ -301,6 +301,23 @@ terang; geser_land; lebar q9_panel_mendatar; tutup
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 8
 atur color 0; app; sleep 5; penuh q10_balik
 
+tanda v42-latar-buram
+for m in 1 2; do atur liquidBlur $m; dinding; buka 85 250; besar lb$m; tutup; done
+atur color 12; atur liquidBlur 2; dinding; buka 85 250; besar lb_galaksi; tutup
+atur color 8; atur liquidBlur 1; dinding; kirim --ei notif 1; sleep 2; besar lb_popup; sleep 8
+atur color 0; atur liquidBlur 0
+
+tanda v42-popup-ganti-layar
+dinding; kirim --ei notif 2; sleep 0.7; adb shell am start -a android.settings.SETTINGS -f 0x10008000 >/dev/null; sleep 1.2; besar pg1; sleep 1.3; besar pg2; sleep 6
+app; sleep 3; kirim --ei notif 3; sleep 0.7; dinding; sleep 1.2; besar pg3; sleep 1.5; besar pg4; sleep 6
+rumah; kirim --ei notif 4; sleep 0.7; app; sleep 1.2; besar pg5; sleep 1.5; besar pg6; sleep 6
+
+tanda v42-kapsul-musik-rekam
+dinding; kirim; sleep 4; penuh kr1 110
+kirim --ei rekam 20; sleep 5; penuh kr2 110; besar kr2_layar; sleep 2
+kirim --ei setop 1; sleep 3; penuh kr3 110
+kirim --ei henti 1; sleep 2
+
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
 cek berkas-akhir "run-as $P grep -cE 'name=' shared_prefs/cc.xml"

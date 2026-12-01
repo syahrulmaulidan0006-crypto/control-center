@@ -252,7 +252,11 @@ class Island {
             return;
         }
         int mode = mode(service);
-        int kind = recording ? RECORD : NONE;
+        // Musik didahulukan; rekaman tetap terlihat sebagai titik merah di piringan.
+        boolean music = mode != OFF && playing && Prefs.is(service, ON_MUSIC, true)
+                && (mode == ALWAYS || Prefs.is(service, HUG_MUSIC, true)
+                || SystemClock.elapsedRealtime() < peekUntil);
+        int kind = recording ? (music ? MUSIC : RECORD) : NONE;
         if (mode != OFF && kind == NONE) {
             if (charge) kind = CHARGE;
             else if (timerEnd > 0 && Prefs.is(service, ON_TIMER, true)) kind = TIMER;
