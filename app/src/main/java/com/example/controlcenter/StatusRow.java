@@ -493,9 +493,13 @@ class StatusRow extends View {
         float leftNeed = 27 * d + paint.measureText(carrier)
                 + (wireless.want ? 29 * d : 7 * d);
         float spare = width - rightNeed - leftNeed - 6 * d;
+        // Tulisan 4G atau 5G selalu tampil; bila sempit, nama operator yang dipendekkan.
+        boolean data = wantInternet && !mobile.isEmpty() && network.equals(mobile);
+        float label = data ? paint.measureText(network) : 0;
+        spare -= label;
         location.want = wantLocation && spare >= 18 * d;
         if (location.want) spare -= 18 * d;
-        internet.want = wantInternet && spare >= paint.measureText(network);
+        internet.want = data || wantInternet && spare >= paint.measureText(network);
         rotation.want = wantRotation;
 
         boolean moving = false;
@@ -546,7 +550,8 @@ class StatusRow extends View {
         x = 27 * d;
         carrierTurn = Math.min(1, carrierTurn + seconds * 3.2f);
         if (carrierTurn < 1) moving = true;
-        float room = Math.max(0, limit - x - (wireless.want ? 24 * d : 0));
+        float room = Math.max(0, limit - x - (wireless.want ? 24 * d : 0)
+                - (data ? label + 7 * d : 0));
         TextPaint measure = new TextPaint(paint);
         String name = TextUtils.ellipsize(carrier, measure, room,
                 TextUtils.TruncateAt.END).toString();

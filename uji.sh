@@ -272,17 +272,32 @@ adb shell svc data disable; sleep 8; app; sleep 4; penuh n3_data_mati
 dinding; buka 85 250; besar n3_panel; tutup
 adb shell svc data enable; adb shell svc wifi enable; sleep 10; app; sleep 4; penuh n4_wifi_lagi
 
+# Saat mendatar area geser kecil di pojok: letaknya dibaca dari daftar jendela.
+cat > pojok.py <<'PY'
+import re,sys
+ours=False;out=[]
+for l in sys.stdin:
+    m=re.match(r'\s*Window #\d+ (.*)',l)
+    if m: ours='controlcenter' in m[1]; continue
+    f=re.search(r'\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',l)
+    if ours and f:
+        a,b,c,d=map(int,f.groups())
+        sys.stderr.write('jendela %d %d %d %d\n'%(a,b,c,d))
+        if c-a<=130 and d-b<=24 and a>400: out.append((a+c)//2)
+print(max(out) if out else 1130)
+PY
+geser_land() { X=$(adb shell dumpsys window windows | python3 -I $PWD/pojok.py); echo "CEK geser-mendatar: x=$X"; adb shell input swipe $X 3 $X 600 250; sleep 2.5; }
 tanda rasio-169
 adb shell wm size 720x1280; adb shell wm density 320; sleep 10
 atur color 7; dinding; adb shell input swipe 612 3 612 600 250; sleep 2.5; besar q1_tegak
-adb shell input tap 200 280; sleep 2; besar q2_tegak_koneksi; tutup; tutup
+adb shell input tap 234 286; sleep 2; besar q2_tegak_koneksi; tutup; tutup
 app; sleep 4; penuh q3_bar_tegak
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 8
 app; sleep 5; lebar q4_app_mendatar; penuh q5_bar_mendatar 70
 dinding; sleep 2; lebar q6_layar_penuh
 terang; sleep 6; lebar q7_bar_di_setelan
-adb shell input swipe 1100 3 1100 600 250; sleep 2.5; lebar q8_panel_mendatar
-tutup; dinding; adb shell input swipe 1100 3 1100 600 250; sleep 2.5; lebar q9_panel_mendatar_dinding; tutup
+dinding; geser_land; lebar q8_panel_mendatar_dinding; tutup
+terang; geser_land; lebar q9_panel_mendatar; tutup
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 8
 atur color 0; app; sleep 5; penuh q10_balik
 
