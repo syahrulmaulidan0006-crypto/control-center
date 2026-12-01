@@ -29,21 +29,19 @@ public class TestWall extends Activity {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            p.setShader(new LinearGradient(0, 0, w, h, new int[]{0xFF0B3D91, 0xFF7B2FF7,
-                    0xFFFF3D7F, 0xFFFFA53D, 0xFF12C2A9}, null, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0, 0, w * 0.4f, h, new int[]{0xFF0A2A5E, 0xFF14607A,
+                    0xFF123A6B, 0xFF0A1230}, null, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, p);
-            p.setShader(null);
-            int[] colors = {0xFFFFE14D, 0xFF35E0FF, 0xFFFFFFFF, 0xFF101840, 0xFF62F26B};
-            for (int i = 0; i < 14; i++) {
-                p.setColor(colors[i % colors.length]);
-                c.drawCircle(w * ((i * 37) % 100) / 100f, h * ((i * 53 + 11) % 100) / 100f,
-                        w * (0.05f + (i % 4) * 0.035f), p);
-            }
-            p.setColor(0xFFFFFFFF);
-            p.setTextSize(w / 12);
-            for (int i = 1; i < 12; i += 2) {
-                c.drawText("Layar di belakang " + i, w / 20, h * i / 12, p);
-            }
+            blob(c, w * 0.12f, h * 0.16f, w * 0.75f, 0xE6FFB057);
+            blob(c, w * 0.98f, h * 0.34f, w * 0.80f, 0xE61FD9C4);
+            blob(c, w * 0.08f, h * 0.70f, w * 0.85f, 0xD92F7DFF);
+            blob(c, w * 0.86f, h * 0.86f, w * 0.60f, 0xCCFF6F7D);
+        }
+
+        private void blob(Canvas c, float x, float y, float r, int color) {
+            p.setShader(new android.graphics.RadialGradient(x, y, r, color,
+                    color & 0x00FFFFFF, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, r, p);
         }
     }
 }

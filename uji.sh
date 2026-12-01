@@ -98,216 +98,26 @@ cek izin "dumpsys package $P | grep WRITE_SECURE_SETTINGS"
 halaman s5_selesai 2
 ketuk "ke Tes"; sleep 2; halaman t0_tes 2
 
-tanda halaman-tes
+
+foto() { adb exec-out screencap -p > $1.png; convert $1.png -resize 600x -quality 80 $1.jpg; gambar $1; }
+bersih() { for k in $(adb shell cmd notification list | tr -d '\r'); do adb shell "cmd notification snooze --for 3600000 '$k'" >/dev/null 2>&1; done; sleep 2; }
+lagu() { kirim --es judul "'Senja di Pantai'" --es penyanyi "'Contoh Lagu'" --ei posisi 42; sleep 3; }
+adb shell dumpsys battery set level 87; sleep 1
+# Ikon APK persis seperti yang tampil di HP.
+rumah; adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P >/dev/null; sleep 6; adb exec-out screencap -p > info.png; convert info.png -quality 90 info.jpg; gambar info
+adb shell input swipe 540 1900 540 400 150; rumah; adb shell input swipe 540 1800 540 300 300; sleep 3; adb exec-out screencap -p > laci.png; convert laci.png -quality 90 laci.jpg; gambar laci
 JEDA=6
-rumah; app; ketuk "Tab Tes"
-ketuk "=Coba Control center"; besar t1_panel; sleep 6; besar t1_tutup
-ketuk "=Coba Pusat notifikasi"; besar t2_pusat; sleep 6
-ketuk "=Coba Popup volume"; sleep 0; besar t3_volume; sleep 4
-ketuk "=Coba Getar sentuh"
-ketuk "=Coba Popup notifikasi"; besar t4_popup; sleep 9
-ketuk "=Coba Kapsul kamera"; besar t5_kapsul; sleep 9
-ketuk "=Coba Animasi cas"; besar t6_cas; sleep 9
-ketuk "=Coba Musik dan lirik"; besar t7_musik_kosong; sleep 3
-ketuk "=Coba Tombol koneksi"; sleep 2
-kirim; sleep 3; ketuk "Coba Musik dan lirik"; besar t7_musik; sleep 3; kirim --ei henti 1; sleep 20
-ketuk "=Coba Rekam layar 3 detik"; sleep 3
-sleep 6; besar t8_rekam
-cek rekaman "ls -l /sdcard/Movies/ControlCenter"
-rumah; app; ketuk "Tab Tes"; halaman t9_hasil 2
-naik; ketuk "Tes berurutan"; sleep 12; besar t10_urut; sleep 40; besar t11_selesai_urut
-JEDA=2
-
-tanda semua-halaman
-rumah; app; halaman p_beranda 2
-tab Tampilan; halaman p_tampilan 4
-tab Notifikasi; halaman p_notifikasi 3
-tab Lanjutan; halaman p_lanjutan 3
-turunan "Kapsul kamera"; halaman p_kapsul 3
-tab Lanjutan; ketuk "Semua izin"; halaman p_izin 3
-tab Lanjutan; ketuk "Riwayat layanan"; besar p_riwayat
-adb shell input keyevent KEYCODE_BACK; sleep 2; besar p_kembali1
-adb shell input keyevent KEYCODE_BACK; sleep 2; besar p_kembali2
-
-tanda tampilan
-tab Tampilan
-XY=$(lihat "Kekuatan buram,"); set -- $XY; sleep 3; adb shell input swipe $1 $2 1000 $2 400; sleep 2; besar v1_buram_penuh
-ketuk "Gaya kaca: Glassmorphism"; besar v2_glass
-ketuk "Satu tema untuk semua"; geser; besar v3_kapsul_sendiri
-ketuk "Warna Ungu"; sleep 2; besar v4_ungu
-echo "CEK tampilan-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(frostStrength|popupStyle|oneTheme|capStyle|color)' | tr -d '\r' | tr '\n' ' ')"
-dinding; buka 85 250; besar v5_panel_ungu; tutup
-tab Tampilan; ketuk "Satu tema untuk semua"; ketuk "Gaya kaca: Liquid Glass"; ketuk "Warna Biru"
-atur frostStrength 50
-
-penuh() { adb exec-out screencap -p > $1.png; convert $1.png -crop $(adb shell wm size | tail -1 | grep -oE '[0-9]+x' | tr -d x)x${2:-90}+0+0 -resize 900x -quality 85 $1.jpg; gambar $1; }
-bendera() { echo "CEK $1-pref: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.bar(On|Left|NoteBoot|Hidden|Quiet)' | tr -d '\r' | tr '\n' ' ')"; cek $1-daftar "settings get secure icon_blacklist"; cek $1-bendera "dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.android.shell|what=0x'"; }
-pos() { adb shell cmd notification post -S bigtext -t Judul tag$1 "Isi $1" >/dev/null; sleep 1; }
-
-tanda awal
-app; penuh k0_bawaan
-bendera awal
-
-tanda ikon-nyala
-rumah; app; ketuk "Saklar Ikon status bar"; sleep 4; besar bar_beranda
-turunan "Ikon status bar"; halaman p_status 3
-bendera nyala
-app; sleep 5; penuh k1_kosong
-kirim --ei ikon 1; sleep 7; penuh k2_satu
-kirim --ei ikon 3; sleep 7; penuh k3_tiga
-kirim --ei ikon 5; pos 1; sleep 7; penuh k4_banyak
-besar layar_app
-dinding; sleep 1; app; sleep 4; penuh k5_app
-terang; sleep 7; penuh k6_terang
-adb shell cmd uimode night yes; sleep 8; penuh k7_gelap; adb shell cmd uimode night no; sleep 3
-rumah; sleep 6; penuh k8_rumah
-tanda layar-penuh
-dinding; sleep 3; penuh k9_penuh
-app; sleep 4; penuh k10_kembali
-tanda panel
-dinding; buka 85 250; besar panel; tutup
-tanda tirai-bawaan
-app; adb shell cmd statusbar expand-notifications; sleep 4; besar tirai; adb shell cmd statusbar collapse; sleep 4; penuh k11_sesudah_tirai
-tanda kapsul
-dinding; kirim --ei notif 1; sleep 2; besar kapsul; sleep 8; penuh k12_sesudah_kapsul
-tanda hapus
-kirim --ei ikon 0; adb shell cmd statusbar collapse; app; sleep 5; penuh k13_dihapus
-kirim --ei ikon 3
-tanda gaya
-atur barSize 80; sleep 4; penuh g1
-atur barSize 0; sleep 4; penuh g2
-atur barSize 40; atur barLeftX 50; atur barX2 10; sleep 4; penuh g3
-atur barLeftX 30; atur barX2 30; saklar barCoverLeft true; sleep 6; penuh g4
-saklar barCoverLeft false; atur barColor 2; sleep 4; penuh g5
-atur barColor 0; sleep 4; penuh g6
-
-tanda beruntun
-for i in 1 2 3 4 5 6; do adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai $((i*12)) >/dev/null & adb shell am broadcast -n $P/.TestMusic --es atur barSize --ei nilai 40 >/dev/null; done; wait; sleep 2; atur barSize 40; sleep 5; penuh u1
-cek jendela "dumpsys window windows | grep -cE 'Window #.*$P'"
-for i in 1 2 3; do atur barSize 60; atur barSize 40; done; sleep 5
-cek jendela2 "dumpsys window windows | grep -cE 'Window #.*$P'"
-tanda kiri-mati
-turunan "Ikon status bar"; ketuk "Termasuk jam dan notifikasi"; sleep 5; bendera kirimati; app; sleep 4; penuh m1
-turunan "Ikon status bar"; ketuk "Termasuk jam dan notifikasi"; sleep 5; bendera kirinyala; app; sleep 4; penuh m2
-
-tanda semua-mati
-rumah; app; ketuk "Saklar Ikon status bar"; sleep 5; bendera semuamati; app; sleep 4; penuh m3
-rumah; app; ketuk "Saklar Ikon status bar"; sleep 5; bendera semuanyala; app; sleep 4; penuh m4
-
-tanda layanan-dimatikan
-adb shell settings put secure enabled_accessibility_services none; sleep 6; bendera mati; app; penuh l1
-adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8; bendera lagi; app; penuh l2
-
-tanda tambahan
-JEDA=6
-rumah; app; ketuk "Tab Tes"; ketuk "=Coba Ikon status bar"; besar x1_dialog_bar; ketuk "=Sudah rapi"; besar x2_bar_lulus
-rumah; app; ketuk "Coba panel"; sleep 1; besar x3_coba_panel; sleep 6
-tab Tampilan; ketuk "Susun dan ubah ukuran"; sleep 8; besar x4_panel_tetap; tutup
-JEDA=2
-rumah; app; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Popup volume, "; besar x5_saklar_mati
-echo "CEK mati-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
-ketuk "Tab Tes"; ketuk "=Ulang Popup volume"; besar x6_volume_mati
-ketuk "Tab Beranda"; ketuk "Saklar Kapsul kamera"; ketuk "Saklar Notifikasi masuk"; ketuk "Popup volume, "; besar x7_saklar_nyala
-echo "CEK nyala-fitur: $(adb shell run-as $P cat shared_prefs/cc.xml | grep -E 'name=.(capMode|notifyMode|volumeHud)' | tr -d '\r' | tr '\n' ' ')"
-tab Notifikasi; ketuk "Aplikasi yang boleh muncul"; besar x8_aplikasi; ketuk "=Batal"
-ketuk "Coba notifikasi"; sleep 1; besar x9_coba_notif; sleep 6
-adb shell cmd notification disallow_listener $P/$P.MusicListener; sleep 3; rumah; app; besar x10_listener_mati; ketuk "Tab Tes"; besar x11_tes_kurang
-adb shell cmd notification allow_listener $P/$P.MusicListener; sleep 3
-adb shell settings put secure enabled_accessibility_services none; sleep 5; rumah; app; besar x12_masalah; geser; besar x13_masalah2
-adb shell settings put secure enabled_accessibility_services $P/$P.OverlayService; sleep 8
-rumah; app; ketuk "Popup volume, "; XY=$(lihat "Popup volume, "); for i in 1 2 3 4 5 6 7 8 9; do adb shell input tap $XY; sleep 1; done; sleep 2
-tab Tes; ketuk "=Ulang Getar sentuh"
-cek berkas "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
-cek penyiapan "run-as $P grep -E 'setupDone|modeB' shared_prefs/cc.xml"
-echo "=== LOG1 ==="
-timeout 60 adb logcat -d | grep -E "ControlCenter: (tes|animasi cas|popup volume|panel dibuka|kartu kapsul|merekam|rekam|rekaman)"
-echo "=== CRASH1 ==="
-timeout 60 adb logcat -d -b crash | head -60
-echo "=== AKHIR1 ==="
-
-tanda mulai-ulang
-adb reboot; sleep 20; adb wait-for-device
-for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-sleep 30; adb logcat -G 16M; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; lepas
-kirim --ei ikon 3; app; sleep 8; penuh r1_tanpa_shizuku; bendera sesudahulang
-rumah; app; halaman r_beranda 2
-shizuku; sleep 12; app; sleep 6; penuh r2_shizuku_lagi; bendera shizukulagi
-
-tanda hp-720
-adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall; sleep 3
-adb shell wm size 720x1600; adb shell wm density 320; sleep 10
-kirim --ei ikon 5; app; sleep 8; penuh h1 110; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp.jpg; gambar hp
-terang; sleep 7; penuh h2 110
-rumah; sleep 6; penuh h3 110
-atur barSize 80; sleep 4; penuh h4 110; atur barSize 40
-GX=360; GY1=1200; GY2=800
-rumah; app; halaman hp_beranda 3
-tab Tes; halaman hp_tes 3
-tab Tampilan; halaman hp_tampilan 5
-tab Notifikasi; halaman hp_notif 4
-tab Lanjutan; halaman hp_lanjutan 3
-turunan "Kapsul kamera"; halaman hp_kapsul 4
-turunan "Ikon status bar"; halaman hp_status 4
-rumah; app; ketuk "Tab Lanjutan"; ketuk "Ulangi penyiapan"; halaman hp_setup 2
-GX=540; GY1=1600; GY2=1000
-saklar setupDone true
-dinding; adb shell input swipe 612 5 612 700 250; sleep 2.5; adb exec-out screencap -p > h.png; convert h.png -resize 540x -quality 70 hp_panel.jpg; gambar hp_panel; tutup
-adb shell wm size reset; adb shell wm density reset; sleep 8; app; sleep 4; penuh h5_balik
-
-tanda versi-41
-lebar() { adb exec-out screencap -p > $1.png; convert $1.png -resize 960x960 -quality 68 $1.jpg; gambar $1; }
-cek versi "dumpsys package $P | grep -E 'versionName|versionCode'"
-for i in 7 8 9 10 11 12 13 14; do atur color $i; dinding; buka 85 250; besar w$i; tutup; done
-atur color 0
-tab Tampilan; ketuk "Warna Samudra"; sleep 2; besar w_pilih
-cek warna-pilih "run-as $P grep -E 'name=.color' shared_prefs/cc.xml"
-ketuk "Warna Biru"; sleep 2
-
-tanda koneksi
-dinding; buka 85 250; adb shell input tap 298 440; sleep 2; besar n1_koneksi; tutup; tutup
-adb shell svc wifi disable; adb shell svc data enable; sleep 10
-app; sleep 4; penuh n2_data_nyala
-dinding; buka 85 250; besar n2_panel; adb shell input tap 298 440; sleep 2; besar n2_koneksi; tutup; tutup
-adb shell svc data disable; sleep 8; app; sleep 4; penuh n3_data_mati
-dinding; buka 85 250; besar n3_panel; tutup
-adb shell svc data enable; adb shell svc wifi enable; sleep 10; app; sleep 4; penuh n4_wifi_lagi
-
-# Saat mendatar area geser kecil di pojok: letaknya dibaca dari daftar jendela.
-cat > pojok.py <<'PY'
-import re,sys
-ours=False;out=[]
-for l in sys.stdin:
-    m=re.match(r'\s*Window #\d+ (.*)',l)
-    if m: ours='controlcenter' in m[1]; continue
-    f=re.search(r'\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]',l)
-    if ours and f:
-        a,b,c,d=map(int,f.groups())
-        sys.stderr.write('jendela %d %d %d %d\n'%(a,b,c,d))
-        if c-a<=130 and d-b<=24 and a>400: out.append((a+c)//2)
-print(max(out) if out else 1130)
-PY
-geser_land() { X=$(adb shell dumpsys window windows | python3 -I $PWD/pojok.py); echo "CEK geser-mendatar: x=$X"; adb shell input swipe $X 3 $X 600 250; sleep 2.5; }
-tanda rasio-169
-adb shell wm size 720x1280; adb shell wm density 320; sleep 10
-atur color 7; dinding; adb shell input swipe 612 3 612 600 250; sleep 2.5; besar q1_tegak
-adb shell input tap 234 286; sleep 2; besar q2_tegak_koneksi; tutup; tutup
-app; sleep 4; penuh q3_bar_tegak
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 8
-app; sleep 5; lebar q4_app_mendatar; penuh q5_bar_mendatar 70
-dinding; sleep 2; lebar q6_layar_penuh
-terang; sleep 6; lebar q7_bar_di_setelan
-dinding; geser_land; lebar q8_panel_mendatar_dinding; tutup
-terang; geser_land; lebar q9_panel_mendatar; tutup
-adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 8
-atur color 0; app; sleep 5; penuh q10_balik
-
-tanda kembalikan
-tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
-cek berkas-akhir "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
-cek penyiapan-akhir "run-as $P grep -E 'setupDone|modeB' shared_prefs/cc.xml"
-echo "=== LOG ==="
-timeout 60 adb logcat -d | grep -E "ControlCenter" | grep -vE "kaca bening siap|ikon bar latar|status: pesawat" | tail -1500
-echo "=== CRASH ==="
-timeout 60 adb logcat -d | grep -E "AndroidRuntime|FATAL|ANR in|Exception.*controlcenter|at com.example.controlcenter" | grep -v "Using default boot image" | head -80
-echo "=== SELESAI ==="
-exit 0
+app; sleep 3; foto ss_beranda
+tab Tampilan; foto ss_tampilan; for i in 1 2 3; do geser; foto ss_tampilan$i; done
+bersih; lagu; dinding; sleep 12
+buka 85 250; foto ss_panel; adb shell input tap 298 440; sleep 2.5; foto ss_koneksi; tutup; tutup
+for i in 8 10 13 7; do atur color $i; dinding; buka 85 250; foto ss_warna$i; tutup; done; atur color 0
+rumah; app; ketuk "Tab Tes"; ketuk "=Coba Musik dan lirik"; sleep 1; foto ss_musik; tutup
+kirim --ei henti 1; sleep 4; bersih
+dinding; kirim --ei notif 1; sleep 1.5; foto ss_popup; sleep 9
+buka 15 250; sleep 1; foto ss_notif; tutup
+lagu; dinding; sleep 4; foto ss_kapsul; kirim --ei henti 1; sleep 3
+dinding; adb shell input keyevent KEYCODE_VOLUME_UP; sleep 0.8; foto ss_volume; sleep 5
+rumah; app; ketuk "Tab Tes"; ketuk "=Coba Animasi cas"; sleep 1; foto ss_cas; sleep 8
+rumah; app; ketuk "Saklar Ikon status bar"; sleep 4; foto ss_bar
+echo "UJI selesai"
