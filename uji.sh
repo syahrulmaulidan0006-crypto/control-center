@@ -98,6 +98,7 @@ cek izin "dumpsys package $P | grep WRITE_SECURE_SETTINGS"
 halaman s5_selesai 2
 ketuk "ke Tes"; sleep 2; halaman t0_tes 2
 
+if [ ! -e CEPAT ]; then
 tanda halaman-tes
 JEDA=6
 rumah; app; ketuk "Tab Tes"
@@ -321,6 +322,7 @@ kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; penuh kr2 110; besar 
 kirim --ei setop 1; sleep 3; penuh kr3 110
 kirim --ei henti 1; sleep 2
 
+fi
 tanda v43-kapsul-samping
 SZ=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'); SHORT=${SZ%x*}; LONG=${SZ#*x}
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 7
@@ -342,7 +344,7 @@ atur capDisc 1; sleep 2; besar cd_musik
 atur capDisc 0; atur capShape 0; sleep 2; besar sampul_musik
 kirim --ei henti 1; sleep 2
 adb shell settings put system user_rotation 1; sleep 7
-for w in 30 90; do atur capSide $w; kirim --ei rekam 20; sleep 3; besar lebar$w; kirim --ei henti 1; sleep 2; done
+for w in 30 90; do atur capSide $w; kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; besar lebar$w; kirim --ei setop 1; sleep 3; done
 atur capSide 60; atur capShape 1; kirim; sleep 5; besar mdt_kotak_musik; kirim --ei henti 1; sleep 2
 for a in 1 2 3 4 5; do atur noteAnim $a; kirim --ei notif 7; sleep 1.2; besar mdt_an$a; sleep 7; done
 atur capShape 0; atur noteAnim 0; atur capSide 46
