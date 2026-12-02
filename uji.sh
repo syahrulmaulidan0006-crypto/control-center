@@ -336,18 +336,16 @@ kirim --ei henti 1; sleep 2
 adb shell settings put system user_rotation 0; sleep 6
 
 tanda v45-update42
-atur noteAnim 0; atur capShape 0; atur capDisc 0; atur capSide 46
-for a in 0 1 2 3 4 5; do atur noteAnim $a; kirim --ei notif 7; sleep 0.5; besar an${a}a; sleep 1.0; besar an${a}b; sleep 6; done
-atur capShape 1; atur noteAnim 1; kirim --ei notif 7; sleep 1.2; besar kotak_notif; sleep 7
-kirim; sleep 5; besar kotak_musik; adb shell input tap $((SHORT/2)) 40; sleep 2.5; besar kotak_musik_besar
-atur capDisc 1; sleep 2; besar cd_musik
-atur capDisc 0; atur capShape 0; sleep 2; besar sampul_musik
-kirim --ei henti 1; sleep 2
 adb shell settings put system user_rotation 1; sleep 7
-for w in 30 90; do atur capSide $w; kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; besar lebar$w; kirim --ei setop 1; sleep 3; done
-atur capSide 60; atur capShape 1; kirim; sleep 5; besar mdt_kotak_musik; kirim --ei henti 1; sleep 2
-for a in 1 2 3 4 5; do atur noteAnim $a; kirim --ei notif 7; sleep 1.2; besar mdt_an$a; sleep 7; done
-atur capShape 0; atur noteAnim 0; atur capSide 46
+saklar hideFullscreen false; atur notifyMode 0; app; sleep 3
+atur noteAnim 0; atur capShape 0; atur capSide 46; kirim --ei notif 7; sleep 1.5; besar d_a; sleep 7
+atur noteAnim 1; kirim --ei notif 7; sleep 1.5; besar d_b; sleep 7
+atur noteAnim 0; atur capSide 60; kirim --ei notif 7; sleep 1.5; besar d_c; sleep 7
+atur capSide 46; atur capShape 1; kirim --ei notif 7; sleep 1.5; besar d_d; sleep 7
+atur capShape 0; atur capSide 46
+for a in 2 3 4 5; do atur noteAnim $a; kirim --ei notif 7; sleep 0.4; besar e${a}a; sleep 1.2; besar e${a}b; sleep 7; done
+for w in 30 60 90; do atur capSide $w; kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; besar lebar$w; kirim --ei setop 1; sleep 3; done
+atur noteAnim 0; atur capSide 46
 adb shell settings put system user_rotation 0; sleep 6
 tanda v44-kaca-tema
 for k in 0 8 9 15; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
