@@ -403,7 +403,7 @@ public class MainActivity extends Activity {
     private void footer() {
         LinearLayout c = ui.card();
         ui.put(c, ui.row(R.drawable.ui_info, DEVELOPER,
-                "Developer Control Center · versi " + version(), null));
+                "Developer S Center · versi " + version(), null));
         ui.add(root, c, 14);
     }
 
@@ -474,7 +474,7 @@ public class MainActivity extends Activity {
     }
 
     private void stepService(LinearLayout box, LinearLayout list) {
-        ui.put(list, ui.row(R.drawable.ui_panel, "Ketuk Buka pengaturan", "Pilih Control Center",
+        ui.put(list, ui.row(R.drawable.ui_panel, "Ketuk Buka pengaturan", "Pilih S Center",
                 null));
         ui.put(list, ui.row(R.drawable.ui_check, "Geser saklar ke Nyala", "Lalu kembali ke sini",
                 null));
@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
     private void stepAlive(LinearLayout box, LinearLayout list) {
         need(list, Need.BATTERY, "Izinkan", true);
         ui.put(list, ui.row(Need.AUTOSTART.icon, Need.AUTOSTART.title,
-                "Nyalakan untuk Control Center",
+                "Nyalakan untuk S Center",
                 ui.small("Buka", true, () -> request(Need.AUTOSTART))));
         ui.put(list, ui.row(Need.BACKGROUND.icon, Need.BACKGROUND.title, "Pilih Izinkan",
                 ui.small("Buka", false, () -> request(Need.BACKGROUND))));
@@ -617,7 +617,7 @@ public class MainActivity extends Activity {
                 running ? Ui.GREEN : Ui.WHITE));
         TextView allow = ui.small("Izinkan", running, this::shizuku);
         if (!running) allow.setAlpha(0.5f);
-        ui.put(list, ui.row(Need.SHIZUKU.icon, "Izinkan Control Center",
+        ui.put(list, ui.row(Need.SHIZUKU.icon, "Izinkan S Center",
                 running ? "Pilih izinkan selalu" : "Aktif setelah Shizuku berjalan",
                 ready ? ui.check() : allow, ready ? Ui.GREEN : Ui.WHITE));
         ui.put(list, ui.switchRow(R.drawable.ui_bolt, "Tombol langsung (Mode B)",
@@ -665,7 +665,7 @@ public class MainActivity extends Activity {
                         .putExtra("extra_pkgname", getPackageName()));
                 break;
             case LOCK:
-                toast("Buka aplikasi terbaru, tekan lama kartu Control Center, ketuk gembok");
+                toast("Buka aplikasi terbaru, tekan lama kartu S Center, ketuk gembok");
                 break;
             case WRITE: open(Settings.ACTION_MANAGE_WRITE_SETTINGS, true); break;
             case DND:
@@ -731,10 +731,10 @@ public class MainActivity extends Activity {
         List<String[]> out = new ArrayList<>();
         if (!Need.SERVICE.granted(this)) {
             out.add(new String[]{"SERVICE", "Layanan mati", "Panel dan kapsul tidak tampil",
-                    "Nyalakan lagi saklar Control Center."});
+                    "Nyalakan lagi saklar S Center."});
         } else if (!running()) {
             out.add(new String[]{"SERVICE", "Layanan berhenti", "Panel dan kapsul tidak tampil",
-                    "Matikan lalu nyalakan lagi saklar Control Center."});
+                    "Matikan lalu nyalakan lagi saklar S Center."});
         }
         if (!Need.LISTENER.granted(this)) {
             out.add(new String[]{"LISTENER", "Akses notifikasi mati",
@@ -768,7 +768,7 @@ public class MainActivity extends Activity {
     }
 
     private void home() {
-        title("Control Center", "oleh " + DEVELOPER, false);
+        title("S Center", "oleh " + DEVELOPER, false);
         List<String[]> bad = broken();
         if (!bad.isEmpty()) {
             problem(bad);
@@ -1151,7 +1151,7 @@ public class MainActivity extends Activity {
         extra.putBoolean("cc.tes", true);
         nm.notify((int) (System.currentTimeMillis() % 100000), new Notification.Builder(this, "tes")
                 .setSmallIcon(R.drawable.ic_bell).setContentTitle("Tes popup")
-                .setContentText("Popup Control Center berfungsi").addExtras(extra).build());
+                .setContentText("Popup S Center berfungsi").addExtras(extra).build());
         return true;
     }
 
@@ -1343,12 +1343,34 @@ public class MainActivity extends Activity {
         choose("Kecepatan animasi", new String[]{"Halus", "Cepat"},
                 new int[]{R.drawable.ui_drop, R.drawable.ui_bolt}, Island.SPEED,
                 Prefs.of(this).getInt(Island.SPEED, 0), 8);
+        head("Bentuk kapsul");
+        choose("Bentuk kapsul", new String[]{"Bulat", "Kotak"}, null, Island.SHAPE,
+                Prefs.of(this).getInt(Island.SHAPE, 0), 8);
+        head("Piringan musik");
+        choose("Piringan musik", new String[]{"Sampul lagu", "CD"}, null, Island.DISC,
+                Prefs.of(this).getInt(Island.DISC, 0), 8);
+        note(root, "Sampul lagu: piringan berputar memakai gambar dari pemutar musik. Tanpa "
+                + "sampul, kembali ke CD.", Ui.SOFT, 6);
+        head("Animasi notifikasi");
+        int an = Prefs.of(this).getInt(Island.ANIM, 0);
+        ui.add(root, ui.segment("Animasi notifikasi",
+                new String[]{"Tetesan", "Pegas", "Geser"}, null, an < 3 ? an : -1, i -> {
+                    put(Island.ANIM, i);
+                    rebuild();
+                }), 6);
+        ui.add(root, ui.segment("Animasi notifikasi 2",
+                new String[]{"Zoom", "Memudar", "Cahaya"}, null, an >= 3 ? an - 3 : -1, i -> {
+                    put(Island.ANIM, i + 3);
+                    rebuild();
+                }), 8);
         head("Paskan dengan kamera");
         LinearLayout fit = ui.add(root, bars(), 8);
         slider(fit, R.drawable.ui_height, "Jarak dari atas", Island.TOP, 60, 0,
                 v -> String.valueOf(v));
         slider(fit, R.drawable.ui_width, "Lebar kapsul", Island.WIDTH, 100, 45,
                 v -> String.valueOf(v));
+        slider(fit, R.drawable.ui_width, "Lebar kapsul mendatar", Island.SIDE, 90, 46,
+                v -> Math.max(30, v) + " dp");
         ui.add(root, ui.button("Coba kapsul", true, 50, () -> run("kapsul")), 14);
     }
 
@@ -1443,7 +1465,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (!running()) {
-            toast("Nyalakan dulu layanan Control Center");
+            toast("Nyalakan dulu layanan S Center");
             main.postDelayed(this::rebuild, 300);
             return;
         }

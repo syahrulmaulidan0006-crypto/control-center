@@ -20,7 +20,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Isi Control Center: kotak koneksi, musik, slider, tombol, dan lapisan mengambang. */
+/** Isi S Center: kotak koneksi, musik, slider, tombol, dan lapisan mengambang. */
 class Panel extends Sheet {
     private final Controls controls;
     private final LinearLayout box;

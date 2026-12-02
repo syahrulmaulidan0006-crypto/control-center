@@ -42,7 +42,20 @@ class Island {
     static final String MODE = "capMode", TOP = "capTop", WIDTH = "capWidth",
             ON_MUSIC = "capMusic", HUG_MUSIC = "capHug", ON_TIMER = "capTimer",
             NOTIFY = "notifyMode", CHARGING = "chargeShow", TIMER_END = "timerEnd",
-            READ = "noteRead", SPEED = "noteSpeed", SWIPE = "swipeClose";
+            READ = "noteRead", SPEED = "noteSpeed", SWIPE = "swipeClose",
+            SHAPE = "capShape", SIDE = "capSide", DISC = "capDisc", ANIM = "noteAnim";
+
+    /** Bentuk kapsul: bulat (0) atau kotak (1). */
+    static boolean square(Context c) { return Prefs.of(c).getInt(SHAPE, 0) == 1; }
+
+    /** Sudut yang dipakai: pada bentuk kotak dibatasi agar tampak persegi bersudut halus. */
+    static float corner(Context c, float round) { return square(c) ? Math.min(round, 11) : round; }
+
+    /** Piringan musik: sampul lagu (0) atau CD (1). */
+    static boolean coverDisc(Context c) { return Prefs.of(c).getInt(DISC, 0) == 0; }
+
+    /** Animasi notifikasi: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 memudar, 5 cahaya. */
+    static int anim(Context c) { return Prefs.of(c).getInt(ANIM, 0); }
 
     /** Lama notifikasi dibaca sesudah terbuka penuh: 2 sampai 10 detik. */
     static long readMillis(Context c) {

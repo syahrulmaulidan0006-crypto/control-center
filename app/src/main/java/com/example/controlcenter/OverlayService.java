@@ -454,10 +454,10 @@ public class OverlayService extends AccessibilityService {
     private void keepAlive() {
         try {
             getSystemService(NotificationManager.class).createNotificationChannel(
-                    new NotificationChannel("aktif", "Control Center aktif",
+                    new NotificationChannel("aktif", "S Center aktif",
                             NotificationManager.IMPORTANCE_LOW));
             Notification n = new Notification.Builder(this, "aktif")
-                    .setContentTitle("Control Center aktif")
+                    .setContentTitle("S Center aktif")
                     .setOngoing(true)
                     .setSmallIcon(R.drawable.ic_settings)
                     .setContentIntent(PendingIntent.getActivity(this, 0,
@@ -547,7 +547,7 @@ public class OverlayService extends AccessibilityService {
         return lp;
     }
 
-    /** Area transparan di status bar: kanan Control Center, kiri pusat notifikasi. */
+    /** Area transparan di status bar: kanan S Center, kiri pusat notifikasi. */
     private View showHandle(boolean left) {
         if (left && !Prefs.is(this, "leftSwipe", true)) return null;
         boolean land = getResources().getConfiguration().orientation
