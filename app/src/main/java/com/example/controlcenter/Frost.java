@@ -138,7 +138,7 @@ final class Frost {
                     float[] map = null;
                     try (HardwareBuffer buffer = result.getHardwareBuffer()) {
                         Bitmap hard = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
-                        Bitmap full = hard.copy(Bitmap.Config.ARGB_8888, false);
+                        Bitmap full = hard.copy(Bitmap.Config.ARGB_8888, true);
                         hard.recycle();
                         if (cover != null) inpaint(full, cover);
                         float haze = 1 - clear;
