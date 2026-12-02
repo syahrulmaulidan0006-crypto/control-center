@@ -14,11 +14,14 @@ import android.graphics.drawable.Drawable;
 final class Theme {
     static final String[] NAMES = {"Biru", "Merah", "Hitam", "Abu-abu", "Putih kaca",
             "Kuning", "Ungu", "Samudra", "Aurora", "Senja", "Sakura", "Zamrud", "Galaksi",
-            "Emas", "Pelangi"};
+            "Emas", "Pelangi", "Neon Kota", "Hutan Pagi", "Lava", "Es Kutub", "Lavender",
+            "Karamel", "Permen", "Tengah Malam", "Matcha", "Koral", "Siber", "Anggur"};
     /** Warna polos yang mewakili tiap pilihan. */
     static final int[] COLORS = {0xFF2F8CFF, 0xFFE5394A, 0xFF101014, 0xFF7C8290, 0xE6FFFFFF,
             0xFFFFC93C, 0xFF8B5CF6, 0xFF1470D0, 0xFF3C67BC, 0xFFDF3F3E, 0xFFCD3C7F,
-            0xFF0E847B, 0xFF5A35DB, 0xFFF0C044, 0xFF1E78E5};
+            0xFF0E847B, 0xFF5A35DB, 0xFFF0C044, 0xFF1E78E5,
+            0xFFE0239F, 0xFF3FA34D, 0xFFE8540F, 0xFF4FA8E8, 0xFFA58BF2, 0xFFB5702F,
+            0xFFE86FB5, 0xFF2B3A9E, 0xFF7CB342, 0xFFF0675A, 0xFF00B386, 0xFF9C2F7A};
     /** Pilihan pertama yang bertema. */
     static final int FIRST = 7;
     private static final int GOLD = 13, RAINBOW = 14;
@@ -40,7 +43,43 @@ final class Theme {
             {0xFFFFE08A, 0xFFE0A100, 0xFFFCD34D, 0xFFB45309, 0xFFD6B25E, 0xFF7A5B16,
                     0xFFB7791F, 0xFF78350F, 0xFF475569},
             {0xFF1E88F5, 0xFF1565D8, 0xFFFFB020, 0xFFE8590C, 0xFF1F86FF, 0xFF0646B8,
-                    0xFF7C3AED, 0xFF0EA5E9, 0xFFE11D74}};
+                    0xFF7C3AED, 0xFF0EA5E9, 0xFFE11D74},
+            // Neon Kota
+            {0xFFFF2BD6, 0xFFB5179E, 0xFF19E3FF, 0xFF0891B2, 0xFFFF2BD6, 0xFF7B1FA2,
+                    0xFFFF2BD6, 0xFF19E3FF, 0xFF7C3AED},
+            // Hutan Pagi
+            {0xFF3FA34D, 0xFF1F6B3E, 0xFFA3E635, 0xFF4D7C0F, 0xFF34D399, 0xFF0F766E,
+                    0xFF7DDF64, 0xFF1F7A4D, 0xFF65A30D},
+            // Lava
+            {0xFFE8540F, 0xFFB91C1C, 0xFFFFC400, 0xFFEA580C, 0xFFFF5A1F, 0xFF9A1B0B,
+                    0xFFFF5A1F, 0xFFFFC400, 0xFFB91C1C},
+            // Es Kutub
+            {0xFF4FA8E8, 0xFF1E6FB8, 0xFFBDE9FF, 0xFF4FB3FF, 0xFF7DD3FC, 0xFF0369A1,
+                    0xFF7DD3FC, 0xFFC9F1FF, 0xFF3B82F6},
+            // Lavender
+            {0xFFA58BF2, 0xFF7C5CD6, 0xFFE9B8FF, 0xFFA78BFA, 0xFFFF9ED8, 0xFFC026D3,
+                    0xFFC4A7FF, 0xFFFF9ED8, 0xFF8B5CF6},
+            // Karamel
+            {0xFFC47A33, 0xFF7A4420, 0xFFF1C27D, 0xFFB45309, 0xFFE2A05A, 0xFF7C2D12,
+                    0xFFE2A05A, 0xFFB45309, 0xFF78350F},
+            // Permen
+            {0xFFE86FB5, 0xFFB83280, 0xFF8AFFD6, 0xFF14B8A6, 0xFFFF8AC7, 0xFFC026D3,
+                    0xFFFF8AC7, 0xFF8AFFD6, 0xFFA855F7},
+            // Tengah Malam
+            {0xFF3B4CCA, 0xFF1E2A8A, 0xFF818CF8, 0xFF312E81, 0xFF6366F1, 0xFF1E1B4B,
+                    0xFF3B4CCA, 0xFF1E1B4B, 0xFF4338CA},
+            // Matcha
+            {0xFF7CB342, 0xFF4E7A3A, 0xFFD9F99D, 0xFF65A30D, 0xFFA8D672, 0xFF3F6212,
+                    0xFFA8D672, 0xFF4E7A3A, 0xFF84CC16},
+            // Koral
+            {0xFFF0675A, 0xFFC2410C, 0xFFFFD0A6, 0xFFFB923C, 0xFFFF7B6B, 0xFFBE123C,
+                    0xFFFF7B6B, 0xFFFFD0A6, 0xFFE11D48},
+            // Siber
+            {0xFF00B386, 0xFF0369A1, 0xFF00FFA3, 0xFF0D9488, 0xFF22D3EE, 0xFF0077FF,
+                    0xFF00FFA3, 0xFF0077FF, 0xFF0891B2},
+            // Anggur
+            {0xFF9C2F7A, 0xFF5B1A4A, 0xFFE04FA0, 0xFF9D174D, 0xFFC026D3, 0xFF581C87,
+                    0xFFE04FA0, 0xFF8C2F6D, 0xFF7E22CE}};
 
     static int index(Context c) {
         int i = Prefs.of(c).getInt("color", 0);
@@ -48,6 +87,22 @@ final class Theme {
     }
 
     static int accent(Context c) { return COLORS[index(c)]; }
+
+    /** Warna penggeser pilihan sendiri; 0 bila mengikuti tema. */
+    static int sliderColor(Context c, boolean volume) {
+        return Prefs.of(c).getInt(volume ? "sliderV" : "sliderB", 0);
+    }
+
+    static boolean isLight(int color) {
+        return (0.299f * ((color >> 16) & 255) + 0.587f * ((color >> 8) & 255)
+                + 0.114f * (color & 255)) > 190f;
+    }
+
+    /** Isian cairan dari satu warna: terang di atas, pekat di bawah. */
+    static Liquid fromColor(int c) {
+        c |= 0xFF000000;
+        return new Liquid(mix(c, 0xFFFFFFFF, 0.28f), c, mix(c, 0xFF000000, 0.4f));
+    }
 
     static int mix(int from, int to, float amount) { return StatusRow.mix(from, to, amount); }
 

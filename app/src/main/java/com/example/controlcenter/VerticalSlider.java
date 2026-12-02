@@ -28,6 +28,7 @@ class VerticalSlider extends View {
     private android.animation.ValueAnimator animator;
     private boolean active;
     private final int covered;
+    private final int flat;
     private float startY, startValue;
     /** Isian cairan untuk volume dan kecerahan; null berarti isian putih biasa. */
     private final Liquid liquid;
@@ -56,11 +57,19 @@ class VerticalSlider extends View {
         this.value = start;
         this.listener = listener;
         this.allowed = allowed;
-        this.covered = Theme.onWhite(context);
+        int cover = Theme.onWhite(context);
         boolean wet = Prefs.is(context, "liquid", true);
         // Objek sendiri tiap slider agar kuas dan jalurnya tidak dipakai bersama.
         boolean volume = iconRes == R.drawable.ic_volume;
         Liquid themed = Theme.liquid(context, volume);
+        int own = volume || iconRes == R.drawable.ic_sun ? Theme.sliderColor(context, volume) : 0;
+        this.flat = own;
+        if (own != 0) {
+            // Warna pilihan sendiri menang atas tema, baik berisian cairan maupun polos.
+            themed = Theme.fromColor(own);
+            cover = Theme.isLight(own) ? 0xFF1A1D29 : 0xFFFFFFFF;
+        }
+        this.covered = cover;
         this.liquid = !wet || !volume && iconRes != R.drawable.ic_sun ? null
                 : themed != null ? themed : volume ? Liquid.blue() : Liquid.amber();
     }
@@ -129,7 +138,7 @@ class VerticalSlider extends View {
             moving = liquid.draw(c, wave, w, h, value, d);
         } else {
             paint.setShader(null);
-            paint.setColor(0xEBFFFFFF);
+            paint.setColor(flat != 0 ? Theme.alpha(flat, 0xEB) : 0xEBFFFFFF);
             c.drawRect(0, h * (1 - value), w, h, paint);
         }
         c.restore();

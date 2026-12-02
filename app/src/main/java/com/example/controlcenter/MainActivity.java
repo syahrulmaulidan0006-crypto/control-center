@@ -267,6 +267,97 @@ public class MainActivity extends Activity {
                 on -> put(key, on)));
     }
 
+    private static final int[] SLIDER_PALETTE = {0xFF2F8CFF, 0xFFFFB02E, 0xFF19C37D, 0xFFFF4F9A,
+            0xFF8B5CF6, 0xFFE5394A, 0xFFFFFFFF};
+
+    /** Satu baris pilihan warna penggeser: ikut tema, enam warna, dan jalur warna bebas. */
+    private void sliderColors(String name, String key) {
+        LinearLayout box = card(8);
+        box.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(10));
+        int now = Prefs.of(this).getInt(key, 0);
+        box.addView(ui.text(name, 13, Ui.WHITE, true));
+        LinearLayout row = ui.line();
+        row.setPadding(0, ui.dp(6), 0, ui.dp(4));
+        TextView theme = ui.text("Ikut tema", 12, now == 0 ? Ui.GREEN : Ui.WHITE, now == 0);
+        theme.setGravity(Gravity.CENTER);
+        ui.click(theme, () -> { put(key, 0); rebuild(); });
+        row.addView(theme, new LinearLayout.LayoutParams(0, ui.dp(40), 1.6f));
+        for (int color : SLIDER_PALETTE) {
+            FrameLayout cell = new FrameLayout(this);
+            View dot = new View(this);
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(color);
+            boolean on = now == color;
+            d.setStroke(ui.dp(on ? 3 : 1), on ? Ui.GREEN : 0x99FFFFFF);
+            dot.setBackground(d);
+            cell.addView(dot, new FrameLayout.LayoutParams(ui.dp(26), ui.dp(26), Gravity.CENTER));
+            cell.setContentDescription(name + " warna " + Integer.toHexString(color & 0xFFFFFF));
+            ui.click(cell, () -> { put(key, color); rebuild(); });
+            row.addView(cell, new LinearLayout.LayoutParams(0, ui.dp(40), 1));
+        }
+        box.addView(row);
+        box.addView(new HueBar(this, now, c -> put(key, c)),
+                new LinearLayout.LayoutParams(-1, ui.dp(30)));
+    }
+
+    /** Jalur warna bebas: geser untuk memilih, disimpan saat jari dilepas. */
+    private static final class HueBar extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final java.util.function.IntConsumer save;
+        private float at = -1;
+        private int color;
+
+        HueBar(Context c, int current, java.util.function.IntConsumer save) {
+            super(c);
+            this.save = save;
+            this.color = current;
+            if (current != 0 && !isPalette(current)) {
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(current, hsv);
+                at = hsv[0] / 360f;
+            }
+        }
+
+        private static boolean isPalette(int c) {
+            for (int p : SLIDER_PALETTE) if (p == c) return true;
+            return false;
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight(), pad = h / 2;
+            int[] hues = new int[7];
+            for (int i = 0; i < 7; i++) {
+                hues[i] = android.graphics.Color.HSVToColor(new float[]{i * 60f, 0.85f, 1f});
+            }
+            paint.setShader(new android.graphics.LinearGradient(pad, 0, w - pad, 0, hues, null,
+                    android.graphics.Shader.TileMode.CLAMP));
+            float t = h * 0.3f;
+            c.drawRoundRect(new android.graphics.RectF(pad, h / 2 - t / 2, w - pad, h / 2 + t / 2),
+                    t / 2, t / 2, paint);
+            paint.setShader(null);
+            if (at >= 0) {
+                float x = pad + at * (w - 2 * pad);
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(x, h / 2, h * 0.38f, paint);
+                paint.setColor(android.graphics.Color.HSVToColor(new float[]{at * 360f, 0.85f, 1f}));
+                c.drawCircle(x, h / 2, h * 0.28f, paint);
+            }
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            float pad = getHeight() / 2f;
+            at = Math.max(0, Math.min(1, (e.getX() - pad) / Math.max(1, getWidth() - 2 * pad)));
+            getParent().requestDisallowInterceptTouchEvent(true);
+            invalidate();
+            if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+                save.accept(android.graphics.Color.HSVToColor(new float[]{at * 360f, 0.85f, 1f}));
+            }
+            return true;
+        }
+    }
+
     private void link(LinearLayout card, int icon, String name, String sub, Runnable run) {
         LinearLayout r = ui.put(card, ui.row(icon, name, sub, ui.chevron()));
         ui.click(r, run);
@@ -1184,7 +1275,7 @@ public class MainActivity extends Activity {
             int[] shades = Theme.gradient(i);
             // Pelangi diperlihatkan dengan beberapa warnanya sekaligus.
             GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    i == Theme.COLORS.length - 1
+                    i == 14
                             ? new int[]{0xFFEF4444, 0xFFFB8C1A, 0xFF22A94F, 0xFF1E88F5,
                                     0xFF7C3AED}
                             : shades);
@@ -1206,6 +1297,12 @@ public class MainActivity extends Activity {
             });
             four.addView(cell, new LinearLayout.LayoutParams(0, ui.dp(66), 1));
         }
+
+        head("Warna penggeser");
+        sliderColors("Kecerahan", "sliderB");
+        sliderColors("Volume", "sliderV");
+        note(root, "Dipakai juga oleh panel volume di tepi layar. Pilih Ikut tema untuk kembali ke warna tema.",
+                Ui.SOFT, 6);
 
         LinearLayout more = card(10);
         toggle(more, R.drawable.ui_fill, "Isian cairan pada penggeser", null, "liquid", true);

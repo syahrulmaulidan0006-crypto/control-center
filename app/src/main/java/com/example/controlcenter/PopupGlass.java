@@ -55,16 +55,15 @@ class PopupGlass extends Drawable {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    /** Bening: selaput tipis secukupnya agar tulisan terbaca, dengan tepi berkilau. */
+    /**
+     * Bening: hanya selaput sangat tipis dan garis tepi, tanpa kilau. Potret layar yang baru
+     * segera menggantikannya dengan kaca sungguhan, jadi cadangan ini tidak pernah pekat.
+     */
     private void liquid(Canvas c) {
         float r = Math.min(28 * d, box.height() / 2);
-        // Cadangan bila potret layar tidak cocok: sudah cukup pekat agar tulisan di
-        // belakangnya tidak menembus, tetapi berwarna kaca, bukan hitam.
-        int base = Theme.mix(0xFF2B3A5A, Theme.glaze, 0.18f);
-        fill(c, box, r, Theme.alpha(base, Math.min(238, 196 + (100 - clear) / 3)));
-        gradient(c, box, r, false, new int[]{0x40FFFFFF, 0x14FFFFFF, 0x0AFFFFFF, 0x24FFFFFF},
-                new float[]{0f, 0.35f, 0.7f, 1f});
-        stroke(c, r, 0.5f * d, d, new int[]{0xB3FFFFFF, 0x26FFFFFF, 0x1FFFFFFF, 0x80FFFFFF});
+        fill(c, box, r, Theme.alpha(0xFF0E1426, 0x3C + (100 - clear) / 4));
+        fill(c, box, r, Theme.alpha(Theme.glaze, 0x14));
+        stroke(c, r, 0.5f * d, d, new int[]{0x99FFFFFF, 0x26FFFFFF, 0x1FFFFFFF, 0x66FFFFFF});
     }
 
     /** Kaca es cadangan: selaput pekat agar tulisan di belakang tidak menembus jelas. */
