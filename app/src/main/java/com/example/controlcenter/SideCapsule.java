@@ -257,7 +257,7 @@ final class SideCapsule extends FrameLayout {
     @Override protected void onDraw(Canvas c) {
         c.save();
         c.translate(-ox, -oy);
-        float cx = spot.left ? spot.inset : screenW - spot.inset;
+        float cx = hugR.centerX();
         if (card != Island.NONE) drawCard(c, cx);
         else if (hug != Island.NONE) drawHug(c, cx);
         // Lubang kamera tetap terlihat.
