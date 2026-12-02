@@ -84,6 +84,32 @@ final class Frost {
     static long shotAt() { return askedAt; }
 
     static void capture(AccessibilityService service, Runnable done) {
+        capture(service, done, null);
+    }
+
+    /** Menambal bidang yang tertutup popup dengan baris di bawahnya yang dicerminkan. */
+    private static void inpaint(Bitmap full, android.graphics.Rect cv) {
+        int w = full.getWidth(), h = full.getHeight();
+        int left = Math.max(0, cv.left), right = Math.min(w, cv.right);
+        int top = Math.max(0, cv.top), bottom = Math.min(h, cv.bottom);
+        int bh = bottom - top, bw = right - left;
+        if (bh < 2 || bw < 2) return;
+        boolean below = bottom + bh / 2 < h;
+        int avail = below ? Math.min(bh, h - bottom) : Math.min(bh, top);
+        if (avail < 1) return;
+        Bitmap strip = Bitmap.createBitmap(full, left, below ? bottom : top - avail, bw, avail);
+        float s = bh / (float) avail;
+        Matrix m = new Matrix();
+        m.postScale(1, -s);
+        m.postTranslate(left, below ? bottom : bottom);
+        Canvas cn = new Canvas(full);
+        cn.clipRect(left, top, right, bottom);
+        cn.drawBitmap(strip, m, new Paint(Paint.FILTER_BITMAP_FLAG));
+        strip.recycle();
+    }
+
+    static void capture(AccessibilityService service, Runnable done,
+            android.graphics.Rect cover) {
         if (Build.VERSION.SDK_INT < 30 || !Prefs.is(service, "frost", true)) {
             if (done != null) done.run();
             return;
@@ -91,7 +117,7 @@ final class Frost {
         // Sistem menolak dua potret yang terlalu rapat.
         long wait = sampledAt + 380 - SystemClock.uptimeMillis();
         if (wait > 0) {
-            main.postDelayed(() -> capture(service, done), wait);
+            main.postDelayed(() -> capture(service, done, cover), wait);
             return;
         }
         askedAt = SystemClock.uptimeMillis();
@@ -114,6 +140,7 @@ final class Frost {
                         Bitmap hard = Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
                         Bitmap full = hard.copy(Bitmap.Config.ARGB_8888, false);
                         hard.recycle();
+                        if (cover != null) inpaint(full, cover);
                         float haze = 1 - clear;
                         // Mode buram sengaja tidak terlalu bening.
                         clearer = soften(full, scaled(liquid ? 3 : 8, size),
@@ -312,7 +339,7 @@ final class Frost {
         return window.getTag(R.id.frost) != null;
     }
 
-    private static void redraw(View view) {
+    static void redraw(View view) {
         view.invalidate();
         if (view instanceof android.view.ViewGroup) {
             android.view.ViewGroup group = (android.view.ViewGroup) view;

@@ -369,6 +369,44 @@ public class OverlayService extends AccessibilityService {
             android.util.Log.i("ControlCenter", "popup dibuat tembus: layar berganti");
         }
         if (volume != null && Frost.enabled(volume)) Frost.disable(volume);
+        // Setelah layar tenang, latar dipotret lagi supaya kaca popup kembali bening.
+        late.removeCallbacks(again);
+        late.postDelayed(again, 450);
+    }
+
+    private final android.os.Handler late = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable again = this::recapture;
+
+    private static android.graphics.Rect onScreen(android.view.View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        int pad = Math.round(8 * v.getResources().getDisplayMetrics().density);
+        return new android.graphics.Rect(at[0] - pad, at[1] - pad, at[0] + v.getWidth() + pad,
+                at[1] + v.getHeight() + pad);
+    }
+
+    /** Potret ulang tanpa berkedip: bidang popup ditambal dari baris di bawahnya. */
+    private void recapture() {
+        final Banner b = banner instanceof Banner && banner.isAttachedToWindow()
+                && !((Banner) banner).typing() && !Frost.enabled(banner) ? (Banner) banner : null;
+        final VolumeHud v = volume != null && volume.isAttachedToWindow()
+                && !Frost.enabled(volume) ? volume : null;
+        if (b == null && v == null) return;
+        android.graphics.Rect cover = onScreen(b != null ? b : v);
+        if (b != null && v != null) cover.union(onScreen(v));
+        int before = Frost.generation();
+        Frost.capture(this, () -> {
+            if (Frost.generation() == before) return;
+            if (b != null && banner == b && b.isAttachedToWindow()) {
+                Frost.enable(b);
+                Frost.redraw(b);
+            }
+            if (v != null && volume == v && v.isAttachedToWindow()) {
+                Frost.enable(v);
+                Frost.redraw(v);
+            }
+            android.util.Log.i("ControlCenter", "popup kembali bening setelah layar berganti");
+        }, cover);
     }
 
     @Override public void onInterrupt() { }
