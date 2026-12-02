@@ -50,6 +50,7 @@ class Glass extends Drawable {
     static float clear = 0.8f;
 
     static void load(Context c) {
+        Theme.load(c);
         style = PopupGlass.chosen(c);
         clear = PopupGlass.clearness(c) / 100f;
     }

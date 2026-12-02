@@ -533,6 +533,16 @@ class CapsuleView extends FrameLayout {
             paint.setColor(0xFFFFFFFF);
             MusicFace.drawDisc(getContext(), c, paint, from, y, r,
                     MusicFace.angle(island.playing()));
+            if (RecordService.since > 0) {
+                // Sedang merekam: titik merah kecil di pojok piringan.
+                float beat = 0.8f + 0.2f * (float) Math.sin(SystemClock.uptimeMillis() / 260.0);
+                float dx = from + r * 0.78f, dy = y - r * 0.78f;
+                paint.setColor(0xFF000000);
+                c.drawCircle(dx, dy, 6.2f, paint);
+                paint.setColor(RED);
+                c.drawCircle(dx, dy, 4.6f * beat, paint);
+                paint.setColor(0xFFFFFFFF);
+            }
             float time = MusicFace.phase(island.playing());
             paint.setColor(0xFFFFFFFF);
             for (int i = 0; i < 7; i++) {

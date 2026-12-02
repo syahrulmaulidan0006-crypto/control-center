@@ -352,8 +352,10 @@ public class OverlayService extends AccessibilityService {
 
     /** Layar berganti: potret di dalam popup sudah usang, jadi popup dibuat tembus. */
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                || getPackageName().contentEquals(String.valueOf(event.getPackageName()))) {
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        // Jendela kita sendiri (popup, panel) diabaikan; layar aplikasi kita tetap dihitung.
+        if (getPackageName().contentEquals(String.valueOf(event.getPackageName()))
+                && !String.valueOf(event.getClassName()).endsWith("Activity")) {
             return;
         }
         String now = event.getPackageName() + "/" + event.getClassName();
@@ -607,7 +609,8 @@ public class OverlayService extends AccessibilityService {
     private android.graphics.drawable.Drawable backdrop() {
         if (frosting()) {
             // Mode buram: seluruh latar diburamkan. Mode bening: gelapnya disamakan saja.
-            return Glass.style == PopupGlass.FROSTED ? new Frost.Wall(Glass.clear)
+            return Glass.style == PopupGlass.FROSTED || Frost.liquidBlur(this) > 0
+                    ? new Frost.Wall(Glass.clear)
                     : new ColorDrawable(Theme.alpha(BACKGROUND, Frost.dark(Glass.clear)));
         }
         return new ColorDrawable(Theme.alpha(BACKGROUND,

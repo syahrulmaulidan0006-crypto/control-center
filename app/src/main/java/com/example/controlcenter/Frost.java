@@ -60,8 +60,19 @@ final class Frost {
     static final int NORMAL = 50;
 
     static float amount(android.content.Context c) {
-        return Math.max(0, Math.min(100, Prefs.of(c).getInt(STRENGTH, NORMAL)))
+        float base = Math.max(0, Math.min(100, Prefs.of(c).getInt(STRENGTH, NORMAL)))
                 / (float) NORMAL;
+        // Liquid glass dengan latar buram: gambar di belakang kaca ikut diburamkan.
+        if (PopupGlass.chosen(c) == PopupGlass.LIQUID) base *= BLUR_MORE[liquidBlur(c)];
+        return Math.min(3.2f, base);
+    }
+
+    /** Latar buram liquid glass: 0 jernih, 1 sedang, 2 tebal. */
+    static final String LIQUID_BLUR = "liquidBlur";
+    private static final float[] BLUR_MORE = {1f, 2f, 3f};
+
+    static int liquidBlur(android.content.Context c) {
+        return Math.max(0, Math.min(2, Prefs.of(c).getInt(LIQUID_BLUR, 0)));
     }
 
     /** Memotret layar; done selalu dipanggil, berhasil atau tidak. */
@@ -108,8 +119,8 @@ final class Frost {
                         clearer = soften(full, scaled(liquid ? 3 : 8, size),
                                 scaled(liquid ? 1 + Math.round(2 * haze)
                                         : 3 + Math.round(3 * haze), amount), 1.25f);
-                        reading = soften(full, scaled(liquid ? 6 : 10, size),
-                                scaled(liquid ? 2 + Math.round(3 * haze)
+                        reading = soften(full, scaled(liquid ? 8 : 10, size),
+                                scaled(liquid ? 3 + Math.round(3 * haze)
                                         : 4 + Math.round(3 * haze), amount), 1.25f);
                         plain = Bitmap.createScaledBitmap(full, Math.max(1, full.getWidth() / 2),
                                 Math.max(1, full.getHeight() / 2), true);
@@ -402,8 +413,16 @@ final class Frost {
         light.setColor(Theme.alpha(0xFF000000,
                 Math.min(190, dark(clear) + (reading ? 18 : 0) + under(r))));
         c.drawRoundRect(r, radius, radius, light);
-        light.setColor(Theme.alpha(0xFFFFFFFF, liquid ? 14 : 34));
+        light.setColor(Theme.alpha(Theme.glaze, liquid ? 14 : 34));
         c.drawRoundRect(r, radius, radius, light);
+        if (Theme.glaze != 0xFFFFFFFF) {
+            // Tema bergradasi: kaca terasa berwarna, paling kuat di bagian atas.
+            light.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                    Theme.alpha(Theme.glaze, reading ? 50 : 40), Theme.alpha(Theme.glaze, 6),
+                    Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, radius, radius, light);
+            light.setShader(null);
+        }
     }
 
     static void lens(Canvas c, RectF r, float radius, float density, Paint paint) {
@@ -492,7 +511,8 @@ final class Frost {
         light.setColor(Glass.quiet ? 0x30FFFFFF : 0xFFFFFFFF);
         light.setShader(Glass.quiet ? null
                 : new LinearGradient(r.left, r.top, r.right, r.bottom, liquid
-                ? new int[]{0xB3FFFFFF, 0x26FFFFFF, 0x1FFFFFFF, 0x73FFFFFF}
+                ? new int[]{Theme.alpha(Theme.glaze, 0xB3), Theme.alpha(Theme.glaze, 0x26),
+                        Theme.alpha(Theme.glaze, 0x1F), Theme.alpha(Theme.glaze, 0x73)}
                 : new int[]{0x66FFFFFF, 0x40FFFFFF, 0x38FFFFFF, 0x52FFFFFF},
                 new float[]{0f, 0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
         light.setStrokeWidth(density);

@@ -1115,6 +1115,8 @@ public class MainActivity extends Activity {
                     sample.load();
                 }), 6);
         ui.add(blur, new View(this), 8);
+        choose("Latar buram Liquid Glass", new String[]{"Jernih", "Sedang", "Tebal"}, null,
+                Frost.LIQUID_BLUR, Frost.liquidBlur(this), 8);
         note(root, "Layar dipotret sesaat hanya untuk latar kaca. Tidak disimpan atau dikirim.",
                 Ui.SOFT, 6);
 

@@ -49,6 +49,17 @@ final class Theme {
 
     static int accent(Context c) { return COLORS[index(c)]; }
 
+    static int mix(int from, int to, float amount) { return StatusRow.mix(from, to, amount); }
+
+    /** Warna sinar di permukaan kaca: putih, atau putih berwarna tema untuk tema bergradasi. */
+    static int glaze = 0xFFFFFFFF;
+
+    static void load(Context c) {
+        int i = index(c);
+        glaze = i < FIRST ? 0xFFFFFFFF
+                : mix(THEMES[i - FIRST][i == GOLD ? 4 : 6], 0xFFFFFFFF, 0.3f);
+    }
+
     /** Gradasi sebuah pilihan, terang ke pekat; null untuk warna polos. */
     static int[] gradient(int index) {
         if (index < FIRST || index >= COLORS.length) return null;
