@@ -97,7 +97,7 @@ class CapsuleView extends FrameLayout {
     /** Sisa waktu animasi buka dalam milidetik. */
     long opening() {
         if (card != Island.NOTICE) return 0;
-        float lead = variant() == 0 ? 1.75f : 0.8f;
+        float lead = variant() == 0 ? 1.75f : 1.0f;
         return Math.max(0, Math.round((lead / openRate - since(cardAt)) * 1000));
     }
 
@@ -237,7 +237,7 @@ class CapsuleView extends FrameLayout {
     }
 
     private float closeTime() {
-        return card == Island.NOTICE ? (variant() == 0 ? 1.95f : 0.62f) : 1.05f;
+        return card == Island.NOTICE ? (variant() == 0 ? 1.95f : 0.7f) : 1.05f;
     }
 
     void kick() {
@@ -426,40 +426,62 @@ class CapsuleView extends FrameLayout {
      * Animasi notifikasi pilihan: 1 pegas, 2 geser, 3 zoom, 4 memudar, 5 cahaya. Kartu kaca
      * langsung tumbuh atau muncul tanpa tetesan; tutupnya memutar balik gerak yang sama.
      */
+    private static float outCubic(float x) { x = clamp(x); return 1 - (1 - x) * (1 - x) * (1 - x); }
+
+    private static float inOut(float x) { x = clamp(x); return x * x * (3 - 2 * x); }
+
+    private static float outBack(float x, float s) {
+        x = clamp(x) - 1;
+        return 1 + x * x * ((s + 1) * x + s);
+    }
+
     private void simple(Canvas c, float t, float k, int v) {
-        float p = k < 0 ? (v == 1 ? spring(t / 0.8f) : smooth(0, v == 2 ? 0.55f : 0.6f, t))
-                : 1 - smooth(0, 0.5f, k);
+        boolean open = k < 0;
+        // Waktu per animasi: pegas dan zoom lebih lama karena ada pantulan.
+        float dur = v == 1 ? 0.95f : v == 3 ? 0.8f : v == 2 ? 0.75f : 0.7f;
+        float u = open ? clamp(t / dur) : 0;
+        float p = open ? u : 1 - inOut(k / 0.55f);
         float q = clamp(p);
         float w0 = hug != Island.NONE ? hugWide : camera.width * 0.8f;
         float h0 = hug != Island.NONE ? hugTall() : 16;
         float x = 195, y = top, w = CARD, h = tall;
         float alpha = 1;
         if (v == 1) {
-            w = Math.max(1, mix(w0, CARD, p));
-            h = Math.max(1, mix(h0, tall, p));
-            x = mix(middle(), 195, q);
-            y = mix(2, top, q);
+            // Tumbuh dari kapsul dengan pantulan pegas; lebar mendahului tinggi.
+            float pw = open ? spring(t / 0.8f) : q, ph = open ? spring(Math.max(0, t - 0.06f) / 0.8f) : q;
+            w = Math.max(1, mix(w0, CARD, pw));
+            h = Math.max(1, mix(h0, tall, ph));
+            x = mix(middle(), 195, clamp(pw));
+            y = mix(2, top, clamp(ph));
         } else if (v == 2) {
-            y = top - (tall + top + 14) * (1 - q);
+            // Meluncur turun dari atas layar, melambat halus dan sedikit melewati lalu kembali.
+            float e = open ? outBack(u, 0.9f) : outCubic(q);
+            y = top - (tall + top + 16) * (1 - e);
+            alpha = open ? clamp(u * 3) : 1;
         } else if (v == 3) {
-            w = Math.max(1, mix(18, CARD, q));
-            h = Math.max(1, mix(18, tall, q));
-            x = mix(middle(), 195, q);
-            y = mix(4, top, q);
+            // Membesar dari titik kamera dengan sedikit melampaui ukuran akhir.
+            float e = open ? outBack(u, 1.15f) : outCubic(q);
+            float g = clamp(open ? outCubic(u * 1.15f) : q);
+            w = Math.max(1, mix(18, CARD, e));
+            h = Math.max(1, mix(18, tall, e));
+            x = mix(middle(), 195, g);
+            y = mix(4, top, g);
         } else {
-            float grow = v == 5 ? 0.9f : 0.96f;
-            float s = mix(grow, 1, q);
+            // Memudar dan cahaya: kartu naik pelan dari bawah sambil jernih.
+            float e = outCubic(q);
+            float grow = v == 5 ? 0.88f : 0.94f;
+            float s = mix(grow, 1, e);
             w = CARD * s;
             h = tall * s;
-            y = top + tall * (1 - s) / 2;
-            alpha = q;
+            y = top + tall * (1 - s) / 2 + (v == 4 ? 10 * (1 - e) : 0);
+            alpha = inOut(q);
         }
         shape.set(x - w / 2, y, x + w / 2, y + h);
         radius = Math.min(Island.corner(getContext(), skin.radius(v == 1 || v == 3 ? 36 : 34)),
                 Math.min(w, h) / 2);
-        clear = (v == 1 || v == 3 ? smooth(0.35f, 0.85f, q) : v == 2 ? smooth(0, 0.25f, q) : alpha)
-                * (k < 0 ? 1 : 1 - smooth(0.2f, 0.5f, k));
-        if (v == 5 && p > 0 && p < 1) glow(c, k < 0 ? t / 0.8f : 1 - p);
+        clear = (v == 1 || v == 3 ? smooth(0.3f, 0.8f, q) : v == 2 ? clamp(alpha)
+                : alpha) * (open ? 1 : 1 - smooth(0.15f, 0.5f, k));
+        if (v == 5 && p > 0 && p < 1) glow(c, open ? t / 0.9f : 1 - p);
         surface(c, t);
         if ((v == 1 || v == 3) && clear < 1) {
             path.reset();

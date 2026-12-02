@@ -228,7 +228,7 @@ final class SideCapsule extends FrameLayout {
         if (card != Island.NONE) {
             float t = since(cardAt), c = closeAt == 0 ? -1 : since(closeAt);
             if (face != null) face.time(card == Island.NOTICE ? t + 1.0f : t, c);
-            if (c > 0.5f) {
+            if (c > 0.6f) {
                 Runnable done = closed;
                 closed = null;
                 if (face != null) removeView(face);
@@ -350,11 +350,11 @@ final class SideCapsule extends FrameLayout {
         float t = since(cardAt);
         int v = card == Island.NOTICE && !centered ? variant : 1;
         float p = v == 0 ? Water.spring(t, 7f, 6.2f) : v == 1 ? Water.spring(t, 3.6f, 8.8f)
-                : v == 2 ? Water.smooth(0, 0.5f, t) : v == 3 ? Water.smooth(0, 0.55f, t)
-                : v == 4 ? Water.smooth(0, 0.45f, t) : Water.smooth(0, 0.6f, t);
+                : v == 2 ? cubic(t / 0.75f) : v == 3 ? Water.spring(t, 4.2f, 7.5f)
+                : v == 4 ? cubic(t / 0.7f) : cubic(t / 0.8f);
         if (card != Island.NOTICE || centered) p = Water.spring(t, 5f, 7f);
         float out = closeAt == 0 ? 0 : since(closeAt);
-        if (closeAt != 0) p = Math.min(p, 1) * (1 - Water.smooth(0, 0.45f, out));
+        if (closeAt != 0) p = Math.min(p, 1) * (1 - Water.smooth(0, 0.55f, out));
         lastP = p;
         if (centered) {
             paint.setStyle(Paint.Style.FILL);
@@ -406,6 +406,11 @@ final class SideCapsule extends FrameLayout {
             c.drawCircle(x, y, 14 * dp + 150 * dp * r, paint);
         }
         paint.setStyle(Paint.Style.FILL);
+    }
+
+    private static float cubic(float x) {
+        x = Math.max(0, Math.min(1, x));
+        return 1 - (1 - x) * (1 - x) * (1 - x);
     }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
