@@ -119,8 +119,8 @@ final class Frost {
                         clearer = soften(full, scaled(liquid ? 3 : 8, size),
                                 scaled(liquid ? 1 + Math.round(2 * haze)
                                         : 3 + Math.round(3 * haze), amount), 1.25f);
-                        reading = soften(full, scaled(liquid ? 6 : 10, size),
-                                scaled(liquid ? 2 + Math.round(3 * haze)
+                        reading = soften(full, scaled(liquid ? 8 : 10, size),
+                                scaled(liquid ? 3 + Math.round(3 * haze)
                                         : 4 + Math.round(3 * haze), amount), 1.25f);
                         plain = Bitmap.createScaledBitmap(full, Math.max(1, full.getWidth() / 2),
                                 Math.max(1, full.getHeight() / 2), true);
