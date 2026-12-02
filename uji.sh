@@ -333,6 +333,9 @@ kirim --ei setop 1; sleep 3; besar ks7
 kirim --ei henti 1; sleep 2
 adb shell settings put system user_rotation 0; sleep 6
 
+tanda v44-kaca-tema
+for k in 0 8 9 15; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
+atur color 0
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
 cek berkas-akhir "run-as $P grep -cE 'name=' shared_prefs/cc.xml"

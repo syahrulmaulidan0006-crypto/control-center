@@ -109,10 +109,14 @@ final class Theme {
     /** Warna sinar di permukaan kaca: putih, atau putih berwarna tema untuk tema bergradasi. */
     static int glaze = 0xFFFFFFFF;
 
+    /** Warna lapisan peredam di dalam kaca: hitam untuk tema polos, biru tua berwarna tema untuk lainnya. */
+    static int scrim = 0xFF000000;
+
     static void load(Context c) {
         int i = index(c);
         glaze = i < FIRST ? 0xFFFFFFFF
                 : mix(THEMES[i - FIRST][i == GOLD ? 4 : 6], 0xFFFFFFFF, 0.3f);
+        scrim = i < FIRST ? 0xFF000000 : mix(0xFF080D26, glaze, 0.16f);
     }
 
     /** Gradasi sebuah pilihan, terang ke pekat; null untuk warna polos. */
