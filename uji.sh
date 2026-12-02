@@ -308,13 +308,16 @@ atur color 8; atur liquidBlur 1; dinding; kirim --ei notif 1; sleep 2; besar lb_
 atur color 0; atur liquidBlur 0
 
 tanda v42-popup-ganti-layar
-dinding; kirim --ei notif 2; sleep 0.7; adb shell am start -a android.settings.SETTINGS -f 0x10008000 >/dev/null; sleep 1.2; besar pg1; sleep 1.3; besar pg2; sleep 6
-app; sleep 3; kirim --ei notif 3; sleep 0.7; dinding; sleep 1.2; besar pg3; sleep 1.5; besar pg4; sleep 6
-rumah; kirim --ei notif 4; sleep 0.7; app; sleep 1.2; besar pg5; sleep 1.5; besar pg6; sleep 6
+AP="adb shell am start -f 0x10008000"
+$AP -n $P/.MainActivity >/dev/null; sleep 3; kirim --ei notif 3; besar pg3
+$AP -a android.settings.SETTINGS >/dev/null; sleep 0.9; besar pg4; sleep 1.3; besar pg4b; sleep 5
+$AP -a android.settings.SETTINGS >/dev/null; sleep 3; kirim --ei notif 4
+$AP -n $P/.MainActivity >/dev/null; sleep 0.9; besar pg5; sleep 1.3; besar pg6; sleep 6
+$AP -n $P/.MainActivity >/dev/null; sleep 2; atur liquidBlur 1; kirim --ei notif 5; sleep 1.5; besar pg7; sleep 6; atur liquidBlur 0
 
 tanda v42-kapsul-musik-rekam
 dinding; kirim; sleep 4; penuh kr1 110
-kirim --ei rekam 20; sleep 5; penuh kr2 110; besar kr2_layar; sleep 2
+kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; penuh kr2 110; besar kr2_layar; sleep 2
 kirim --ei setop 1; sleep 3; penuh kr3 110
 kirim --ei henti 1; sleep 2
 
