@@ -324,7 +324,7 @@ kirim --ei henti 1; sleep 2
 tanda v43-kapsul-samping
 SZ=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'); SHORT=${SZ%x*}; LONG=${SZ#*x}
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 7
-app; kirim; sleep 5; besar ks1
+saklar hideFullscreen false; atur notifyMode 0; app; kirim; sleep 5; besar ks1
 adb shell input tap 45 $((SHORT/2)); sleep 2.5; besar ks2
 adb shell input tap $((LONG-60)) $((SHORT-60)); sleep 2; besar ks3
 kirim --ei notif 7; sleep 2.5; besar ks4; sleep 7; besar ks5
