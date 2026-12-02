@@ -321,6 +321,18 @@ kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; penuh kr2 110; besar 
 kirim --ei setop 1; sleep 3; penuh kr3 110
 kirim --ei henti 1; sleep 2
 
+tanda v43-kapsul-samping
+SZ=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'); SHORT=${SZ%x*}; LONG=${SZ#*x}
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 7
+app; kirim; sleep 5; besar ks1
+adb shell input tap 45 $((SHORT/2)); sleep 2.5; besar ks2
+adb shell input tap $((LONG-60)) $((SHORT-60)); sleep 2; besar ks3
+kirim --ei notif 7; sleep 2.5; besar ks4; sleep 7; besar ks5
+kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; besar ks6
+kirim --ei setop 1; sleep 3; besar ks7
+kirim --ei henti 1; sleep 2
+adb shell settings put system user_rotation 0; sleep 6
+
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
 cek berkas-akhir "run-as $P grep -cE 'name=' shared_prefs/cc.xml"
