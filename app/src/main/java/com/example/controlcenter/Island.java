@@ -25,6 +25,7 @@ import android.util.Log;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.Surface;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -110,6 +111,7 @@ class Island {
         }
     };
     private final Runnable autoClose = this::closeCard;
+    private SideCapsule side;
 
     Island(OverlayService service) {
         this.service = service;
@@ -133,6 +135,7 @@ class Island {
     /** Ukuran layar atau huruf diubah: kapsul dipasang ulang dengan ukuran yang baru. */
     void resized() {
         if (view != null && Math.abs(view.u - unit()) > 0.01f) remove();
+        if (side != null) removeSide();
         refresh();
     }
 
@@ -206,7 +209,10 @@ class Island {
         return true;
     }
 
-    private int card() { return pending != NONE ? pending : view == null ? NONE : view.card(); }
+    private int card() {
+        return pending != NONE ? pending : side != null ? side.card()
+                : view == null ? NONE : view.card();
+    }
 
     private boolean portrait() {
         return service.getResources().getConfiguration().orientation
@@ -219,13 +225,22 @@ class Island {
 
     /** Layar bisa ditempati kapsul. Saat terkunci hanya untuk pengisian daya. */
     private boolean usable(boolean charge) {
-        return !service.busy() && portrait()
+        return !service.busy()
                 && service.getSystemService(PowerManager.class).isInteractive()
                 && (charge || !locked());
     }
 
     private void update() {
         boolean recording = RecordService.since > 0;
+        if (!portrait()) {
+            if (service.busy() || !service.getSystemService(PowerManager.class).isInteractive()) {
+                remove();
+                return;
+            }
+            sideUpdate(recording);
+            return;
+        }
+        if (side != null) removeSide();
         if (service.busy() || !service.getSystemService(PowerManager.class).isInteractive()
                 || !recording && !portrait()) {
             // Selagi jari masih menarik panel dari kapsul, jendelanya hanya disembunyikan.
@@ -460,6 +475,10 @@ class Island {
     }
 
     private void open(int kind, StatusBarNotification note) {
+        if (!portrait()) {
+            sideOpen(kind, note);
+            return;
+        }
         int shot = touchShot;
         touchShot = -1;
         if (view == null && !add()) return;
@@ -581,7 +600,7 @@ class Island {
 
     private void schedule(int kind) {
         handler.removeCallbacks(autoClose);
-        long notice = (view == null ? 0 : view.opening()) + readMillis(service);
+        long notice = (view == null ? 1800 : view.opening()) + readMillis(service);
         handler.postDelayed(autoClose, kind == NOTICE ? notice : kind == CHARGE ? 4800
                 : kind == MUSIC ? 20000 : 7000);
     }
@@ -589,6 +608,12 @@ class Island {
     void closeCard() {
         handler.removeCallbacks(autoClose);
         releaseKeyboard();
+        if (side != null) {
+            pending = NONE;
+            SideCapsule target = side;
+            target.close(() -> { if (side == target) refresh(); });
+            return;
+        }
         if (view == null) return;
         if (pending != NONE) {
             pending = NONE;
@@ -632,6 +657,7 @@ class Island {
 
     /** Sentuhan di luar kartu. Notifikasi dibiarkan agar tidak hilang tanpa sengaja. */
     void outside() {
+        if (side != null) return;
         int open = view == null ? NONE : view.card();
         if (open == NOTICE) view.hideBehind();
         else if (open != NONE) closeCard();
@@ -639,7 +665,7 @@ class Island {
 
     /** Selama disentuh kartunya jangan menutup sendiri. */
     void touched(int action) {
-        if (view == null || view.card() == NONE) return;
+        if (card() == NONE) return;
         if (action == MotionEvent.ACTION_DOWN) {
             touching = true;
             handler.removeCallbacks(autoClose);
@@ -648,7 +674,7 @@ class Island {
                 // Dibiarkan terbuka semenit sejak sentuhan terakhir.
                 handler.postDelayed(autoClose, 60000);
             } else if (touching) {
-                schedule(view.card());
+                schedule(card());
             }
             touching = false;
         }
@@ -690,6 +716,13 @@ class Island {
 
     /** Kolom balasan disentuh: jendela boleh menerima keyboard. */
     void keyboard() {
+        if (side != null && !typing) {
+            typing = true;
+            handler.removeCallbacks(autoClose);
+            handler.postDelayed(autoClose, 60000);
+            side.focusable(true);
+            return;
+        }
         if (view == null || typing) return;
         typing = true;
         handler.removeCallbacks(autoClose);
@@ -702,6 +735,12 @@ class Island {
     private void releaseKeyboard() {
         if (!typing) return;
         typing = false;
+        if (side != null) {
+            service.getSystemService(InputMethodManager.class)
+                    .hideSoftInputFromWindow(side.getWindowToken(), 0);
+            side.focusable(false);
+            return;
+        }
         if (view == null) return;
         service.getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(view.getWindowToken(), 0);
@@ -728,6 +767,101 @@ class Island {
         view = null;
         OverlayService.detach(wm, old);
         removeWall();
+        removeSide();
+    }
+
+    private void removeSide() {
+        SideCapsule old = side;
+        side = null;
+        OverlayService.detach(wm, old);
+    }
+
+    /** Letak kamera pada layar mendatar: tepinya, jaraknya dari tepi, dan tengah tegaknya. */
+    private SideCapsule.Spot spot() {
+        SideCapsule.Spot spot = new SideCapsule.Spot();
+        Display display = service.getSystemService(DisplayManager.class)
+                .getDisplay(Display.DEFAULT_DISPLAY);
+        DisplayMetrics screen = new DisplayMetrics();
+        display.getRealMetrics(screen);
+        float dp = service.getResources().getDisplayMetrics().density;
+        // Layar diputar ke kiri: bagian atas HP ada di kiri.
+        spot.left = display.getRotation() != Surface.ROTATION_270;
+        spot.inset = 17 * dp;
+        spot.centerY = screen.heightPixels / 2f;
+        spot.diameter = 15 * dp;
+        DisplayCutout cutout = display.getCutout();
+        if (cutout != null) {
+            Rect hole = spot.left ? cutout.getBoundingRectLeft() : cutout.getBoundingRectRight();
+            if (hole != null && !hole.isEmpty() && hole.height() < screen.heightPixels * 0.7f) {
+                spot.centerY = hole.exactCenterY();
+                spot.diameter = Math.max(10 * dp, Math.min(hole.height(), hole.width()));
+                spot.inset = spot.left ? hole.exactCenterX() : screen.widthPixels - hole.exactCenterX();
+            }
+        }
+        spot.inset = Math.max(10 * dp, spot.inset);
+        return spot;
+    }
+
+    private boolean sideAdd() {
+        if (side != null) return true;
+        if (view != null) {
+            CapsuleView old = view;
+            view = null;
+            OverlayService.detach(wm, old);
+            removeWall();
+        }
+        SideCapsule made = new SideCapsule(service, this, spot(), unit());
+        if (!made.attach()) return false;
+        side = made;
+        return true;
+    }
+
+    private void sideUpdate(boolean recording) {
+        if (card() != NONE) {
+            int open = card();
+            if (open == MUSIC && player == null || open == RECORD && !recording) closeCard();
+            return;
+        }
+        readMusic();
+        int mode = mode(service);
+        boolean locked = locked();
+        boolean music = mode != OFF && playing && Prefs.is(service, ON_MUSIC, true)
+                && (mode == ALWAYS || Prefs.is(service, HUG_MUSIC, true)
+                || SystemClock.elapsedRealtime() < peekUntil);
+        int kind = music ? MUSIC : recording ? RECORD : NONE;
+        if (locked) kind = NONE;
+        if (kind == NONE) {
+            if (side != null) {
+                SideCapsule old = side;
+                old.leave(() -> { if (side == old && old.card() == NONE) removeSide(); });
+            }
+            return;
+        }
+        if (!sideAdd()) return;
+        if (side.hug() != kind) Log.i("ControlCenter", "kapsul samping tampil: " + kind);
+        side.hug(kind, recording);
+    }
+
+    private void sideOpen(int kind, StatusBarNotification note) {
+        if (!sideAdd()) return;
+        handler.removeCallbacks(autoClose);
+        releaseKeyboard();
+        SideCapsule target = side;
+        float unit = target.u();
+        Face face = kind == MUSIC ? new MusicFace(service, unit, this)
+                : kind == CHARGE ? new ChargeFace(service, unit, this)
+                : kind == NOTICE ? new NoticeFace(service, unit, this, note)
+                : new ActionFace(service, unit, this, kind == RECORD);
+        target.open(kind, face, kind == MUSIC || kind == RECORD || kind == TIMER);
+        schedule(kind);
+        Log.i("ControlCenter", "kartu kapsul samping: " + kind);
+    }
+
+    /** Kapsul samping diketuk: musik dan rekaman terbuka di tengah layar. */
+    void sideTap(int kind) {
+        if (service.busy()) return;
+        Haptic.click(service);
+        open(kind, null);
     }
 
     private void removeWall() {
