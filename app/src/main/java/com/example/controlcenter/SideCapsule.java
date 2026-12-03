@@ -100,8 +100,11 @@ final class SideCapsule extends FrameLayout {
         window(hugBounds());
         try { wm.addView(this, lp); }
         catch (RuntimeException e) { return false; }
+        added = true;
         return true;
     }
+
+    private boolean added;
 
     private Rect hugBounds() {
         int pad = Math.round(14 * dp);
@@ -116,7 +119,7 @@ final class SideCapsule extends FrameLayout {
         lp.y = oy;
         lp.width = Math.min(screenW, r.right) - ox;
         lp.height = Math.min(screenH, r.bottom) - oy;
-        if (isAttachedToWindow()) wm.updateViewLayout(this, lp);
+        if (added) wm.updateViewLayout(this, lp);
     }
 
     void focusable(boolean yes) {
@@ -127,7 +130,7 @@ final class SideCapsule extends FrameLayout {
             lp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
             lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         }
-        if (isAttachedToWindow()) wm.updateViewLayout(this, lp);
+        if (added) wm.updateViewLayout(this, lp);
     }
 
     // Bentuk kecil.
