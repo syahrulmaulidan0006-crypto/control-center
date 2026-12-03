@@ -39,7 +39,10 @@ class TileView extends View {
         this.item = item;
         accent = Theme.accent(context);
         onAccent = Theme.onAccent(context);
-        shades = Theme.gradient(context, item);
+        int[] themed = Theme.gradient(context, item);
+        // Warna polos pun bergradasi: terang di atas, lebih dalam di bawah.
+        shades = themed != null ? themed : new int[]{Theme.mix(accent, 0xFFFFFFFF, 0.22f),
+                Theme.mix(accent, 0xFF000000, 0.2f)};
         setIcon(item.icon);
         setContentDescription(item.label);
         wave1 = () -> setIcon(R.drawable.ic_wifi1);
@@ -180,6 +183,15 @@ class TileView extends View {
         if (fill > 0) {
             paint.setColor(Theme.alpha(accent, 0xE0));
             if (shades != null) paint.setShader(shade(cx, cy, r));
+            c.drawCircle(cx, cy, r * fill, paint);
+            // Kilau di separuh atas dan cahaya dalam di bawah: tombol aktif terlihat menyala.
+            paint.setShader(new android.graphics.LinearGradient(0, cy - r, 0, cy + r * 0.1f,
+                    Theme.alpha(0xFFFFFFFF, Math.round(88 * fill)), 0x00FFFFFF,
+                    android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r * fill, paint);
+            paint.setShader(new android.graphics.RadialGradient(cx, cy + r * 0.95f, r * 1.1f,
+                    Theme.alpha(shades[0], Math.round(110 * fill)), 0x00FFFFFF,
+                    android.graphics.Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, r * fill, paint);
             paint.setShader(null);
             Glass.shine(c, paint, circle, r, d);

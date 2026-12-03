@@ -15,13 +15,15 @@ final class Theme {
     static final String[] NAMES = {"Biru", "Merah", "Hitam", "Abu-abu", "Putih kaca",
             "Kuning", "Ungu", "Samudra", "Aurora", "Senja", "Sakura", "Zamrud", "Galaksi",
             "Emas", "Pelangi", "Neon Kota", "Hutan Pagi", "Lava", "Es Kutub", "Lavender",
-            "Karamel", "Permen", "Tengah Malam", "Matcha", "Koral", "Siber", "Anggur"};
+            "Karamel", "Permen", "Tengah Malam", "Matcha", "Koral", "Siber", "Anggur",
+            "Senja Ungu", "Laguna", "Rimba", "Mentari", "Kelopak", "Nebula"};
     /** Warna polos yang mewakili tiap pilihan. */
     static final int[] COLORS = {0xFF2F8CFF, 0xFFE5394A, 0xFF101014, 0xFF7C8290, 0xE6FFFFFF,
             0xFFFFC93C, 0xFF8B5CF6, 0xFF1470D0, 0xFF3C67BC, 0xFFDF3F3E, 0xFFCD3C7F,
             0xFF0E847B, 0xFF5A35DB, 0xFFF0C044, 0xFF1E78E5,
             0xFFE0239F, 0xFF3FA34D, 0xFFE8540F, 0xFF4FA8E8, 0xFFA58BF2, 0xFFB5702F,
-            0xFFE86FB5, 0xFF2B3A9E, 0xFF7CB342, 0xFFF0675A, 0xFF00B386, 0xFF9C2F7A};
+            0xFFE86FB5, 0xFF2B3A9E, 0xFF7CB342, 0xFFF0675A, 0xFF00B386, 0xFF9C2F7A,
+            0xFFC2308F, 0xFF1769E8, 0xFF0C9A58, 0xFFEE4A1E, 0xFFD1357F, 0xFF4A35D6};
     /** Pilihan pertama yang bertema. */
     static final int FIRST = 7;
     private static final int GOLD = 13, RAINBOW = 14;
@@ -79,7 +81,25 @@ final class Theme {
                     0xFF00FFA3, 0xFF0077FF, 0xFF0891B2},
             // Anggur
             {0xFF9C2F7A, 0xFF5B1A4A, 0xFFE04FA0, 0xFF9D174D, 0xFFC026D3, 0xFF581C87,
-                    0xFFE04FA0, 0xFF8C2F6D, 0xFF7E22CE}};
+                    0xFFE04FA0, 0xFF8C2F6D, 0xFF7E22CE},
+            // Senja Ungu
+            {0xFFFF7AB5, 0xFFC2308F, 0xFFFFC46B, 0xFFFF6A5C, 0xFFFFD0EA, 0xFFFF4F9E,
+                    0xFF33D6FF, 0xFFA23CD0, 0xFFFF5C9A},
+            // Laguna
+            {0xFF4FD0FF, 0xFF1769E8, 0xFFFFE27A, 0xFFFFA23A, 0xFFD4F4FF, 0xFF33AAFF,
+                    0xFF18D6C8, 0xFF0A86D8, 0xFFFF6BD6},
+            // Rimba
+            {0xFF7DFF9C, 0xFF0C9A58, 0xFFFFF08A, 0xFFB6E02A, 0xFFE1FFD8, 0xFF37D478,
+                    0xFF0FA06A, 0xFF9BE34A, 0xFF33E0D0},
+            // Mentari
+            {0xFFFFC44A, 0xFFEE4A1E, 0xFFFFF0C0, 0xFFFF8F2A, 0xFFFFD0A6, 0xFFFF4B36,
+                    0xFFFF4B36, 0xFFFF9C2A, 0xFFB8164E},
+            // Kelopak
+            {0xFFFF9AC8, 0xFFD1357F, 0xFFFFF0F8, 0xFFFFA0CC, 0xFFFFD6EA, 0xFFFF73B8,
+                    0xFFFF5FA8, 0xFFA23AD8, 0xFFFFA0C0},
+            // Nebula
+            {0xFF8D7BFF, 0xFF4A35D6, 0xFFD6D0FF, 0xFF7A68FF, 0xFFFF9AD0, 0xFFB04AFF,
+                    0xFF3A6BFF, 0xFF7A2A9A, 0xFFFF4FA0}};
 
     static int index(Context c) {
         int i = Prefs.of(c).getInt("color", 0);
@@ -112,11 +132,15 @@ final class Theme {
     /** Warna lapisan peredam di dalam kaca: hitam untuk tema polos, biru tua berwarna tema untuk lainnya. */
     static int scrim = 0xFF000000;
 
+    /** Kejenuhan gambar di dalam kaca: tema berwarna lebih hidup, warna polos sedikit saja. */
+    static float vivid = 1.25f;
+
     static void load(Context c) {
         int i = index(c);
+        vivid = i < FIRST ? 1.25f : 1.7f;
         glaze = i < FIRST ? 0xFFFFFFFF
                 : mix(THEMES[i - FIRST][i == GOLD ? 4 : 6], 0xFFFFFFFF, 0.3f);
-        scrim = i < FIRST ? 0xFF000000 : mix(0xFF080D26, THEMES[i - FIRST][i == GOLD ? 4 : 6], 0.30f);
+        scrim = i < FIRST ? 0xFF000000 : mix(0xFF0A0624, THEMES[i - FIRST][i == GOLD ? 4 : 6], 0.42f);
     }
 
     /** Tiga warna latar halaman aplikasi: tiap pilihan punya suasananya sendiri. */
@@ -198,7 +222,7 @@ final class Theme {
     }
 
     private static final class Wash extends Drawable {
-        private final Paint[] paints = new Paint[3];
+        private final Paint[] paints = new Paint[4];
         private final int[] colors;
         private int alpha = 255;
 
@@ -214,10 +238,16 @@ final class Theme {
                 Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
                 p.setShader(new RadialGradient(b.left + b.width() * spots[i][0],
                         b.top + b.height() * spots[i][1], radius,
-                        Theme.alpha(colors[i], 0x9E), Theme.alpha(colors[i], 0),
+                        Theme.alpha(colors[i], 0xB4), Theme.alpha(colors[i], 0),
                         Shader.TileMode.CLAMP));
                 paints[i] = p;
             }
+            // Bayangan lembut di bawah: dasar panel terasa dalam, tombol di atasnya menonjol.
+            Paint v = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+            v.setShader(new RadialGradient(b.left + b.width() * 0.5f, b.bottom + b.height() * 0.08f,
+                    Math.max(1, b.height() * 0.62f), 0x57000000, 0x00000000,
+                    Shader.TileMode.CLAMP));
+            paints[3] = v;
         }
 
         @Override public void draw(Canvas c) {
