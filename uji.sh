@@ -337,16 +337,12 @@ adb shell settings put system user_rotation 0; sleep 6
 
 tanda v45-update43
 adb shell settings put system user_rotation 0; sleep 6
-saklar hideFullscreen false; atur notifyMode 0; atur capSide 46; atur capDisc 0; atur noteAnim 0
+saklar hideFullscreen false; atur notifyMode 0; atur capSide 46; atur capDisc 0; atur capShape 0
 dinding
-for s in 0 1; do atur capShape $s; kirim; sleep 5; penuh hug_s$s 130; adb shell input tap $((SHORT/2)) 40; sleep 3.5; besar md_s$s; kirim --ei henti 1; sleep 3
-kirim --ei notif 7; sleep 1.8; besar not_s$s; sleep 8; done
-atur capShape 0; atur capDisc 1; kirim; sleep 5; penuh hug_cd 130; adb shell input tap $((SHORT/2)) 40; sleep 3.5; besar md_cd; kirim --ei henti 1; sleep 3; atur capDisc 0
-for a in 0 1 2 3 4 5; do atur noteAnim $a; kirim --ei notif 7; sleep 0.3; besar an${a}_1; sleep 0.3; besar an${a}_2; sleep 1.5; besar an${a}_3; sleep 8; done
-atur noteAnim 0
-for c in 5 8 9 11 15 17 22 26; do atur color $c; app; sleep 3; besar th$c; done
-for c in 8 17 26; do atur color $c; dinding; buka 85 250; besar tp$c; tutup; done
-atur color 0
+for a in 0 1 2 3 4 5; do atur noteAnim $a; rekam fa$a 6; kirim --ei notif 7; film fa$a 0.9 2.5 330; sleep 4; done
+atur capShape 1; atur noteAnim 1; rekam fk1 6; kirim --ei notif 7; film fk1 0.9 2.5 330; sleep 4
+atur noteAnim 0; rekam fk0 6; kirim --ei notif 7; film fk0 0.9 2.5 330; sleep 4
+atur capShape 0
 tanda v44-kaca-tema
 for k in 0 8 9 15; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 0
