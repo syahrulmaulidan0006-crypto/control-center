@@ -33,7 +33,12 @@ final class SideCapsule extends FrameLayout {
     private final Spot spot;
     private final float u, dp;
     private final float k;
-    private final boolean square;
+    private final int shape;
+
+    /** Sudut kapsul kecil: bulat penuh, kotak, atau kotak membulat. */
+    private float hugRadius(float halfW) {
+        return shape == 0 ? halfW : Math.min(halfW, (shape == 1 ? 10 : 18) * dp);
+    }
     private final int variant;
     private final int screenW, screenH;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -74,13 +79,14 @@ final class SideCapsule extends FrameLayout {
         float widthDp = Math.max(30, Math.min(90, Prefs.of(service).getInt(Island.SIDE, 46)));
         k = widthDp / 44f;
         float half = widthDp * dp / 2;
-        float h = spot.diameter + 2 * 32 * k * dp;
+        float reach = Math.max(10, Math.min(60, Prefs.of(service).getInt(Island.SIDE_HIGH, 32)));
+        float h = spot.diameter + 2 * reach * k * dp;
         float cx = spot.left ? spot.inset : screenW - spot.inset;
         float left = spot.left ? Math.max(3 * dp, cx - half)
                 : Math.min(screenW - 3 * dp - 2 * half, cx - half);
         hugR.set(left, spot.centerY - h / 2, left + 2 * half, spot.centerY + h / 2);
-        square = Island.square(service);
-        variant = Island.anim(service);
+        shape = Island.shape(service);
+        variant = Island.style(service);
     }
 
     float u() { return u; }
@@ -294,7 +300,7 @@ final class SideCapsule extends FrameLayout {
         float halfW = lerp(camR + 2 * dp, hugR.width() / 2, grow);
         float halfH = lerp(camR + 2 * dp, hugR.height() / 2, grow);
         shown.set(cx - halfW, spot.centerY - halfH, cx + halfW, spot.centerY + halfH);
-        drawBody(c, shown, square ? Math.min(halfW, 10 * dp) : halfW, 0xFF000000, false);
+        drawBody(c, shown, hugRadius(halfW), 0xFF000000, false);
         float show = Water.smooth(0.5f, 1.0f, grow) * (hugGone != 0 ? 0 : 1);
         if (show <= 0.02f) return;
         int a = Math.round(255 * show);
@@ -353,6 +359,9 @@ final class SideCapsule extends FrameLayout {
     private void drawCard(Canvas c, float cx) {
         float t = since(cardAt);
         int v = card == Island.NOTICE && !centered ? variant : 1;
+        // Signature memakai gerak tetesan (pegas) di samping, ditambah cincin cahaya.
+        boolean signature = v == 6;
+        if (signature) v = 0;
         float p = v == 0 ? Water.spring(t, 7f, 6.2f) : v == 1 ? Water.spring(t, 3.6f, 8.8f)
                 : v == 2 ? cubic(t / 0.75f) : v == 3 ? Water.spring(t, 4.2f, 7.5f)
                 : v == 4 ? cubic(t / 0.7f) : cubic(t / 0.8f);
@@ -377,6 +386,7 @@ final class SideCapsule extends FrameLayout {
             shown.set(cardR.left + shift, cardR.top, cardR.right + shift, cardR.bottom);
         } else if (v == 3) {
             float q = Math.min(1, p);
+            if (p > 0 && p < 1) glow(c, fromX, fromY, closeAt == 0 ? p : 1 - p);
             shown.set(lerp(fromX - 9 * dp, cardR.left, q), lerp(fromY - 9 * dp, cardR.top, q),
                     lerp(fromX + 9 * dp, cardR.right, q), lerp(fromY + 9 * dp, cardR.bottom, q));
         } else {
@@ -386,18 +396,45 @@ final class SideCapsule extends FrameLayout {
             shown.set(cx2 - cardR.width() * sc / 2, cy2 - cardR.height() * sc / 2,
                     cx2 + cardR.width() * sc / 2, cy2 + cardR.height() * sc / 2);
             alpha = q;
-            if (v == 5 && p > 0 && p < 1) glow(c, fromX, fromY, closeAt == 0 ? p : 1 - p);
         }
-        float end = square ? 7 * dp : 34 * u;
-        float radius = lerp(square ? Math.min(startHalfW, 10 * dp) : startHalfW, end,
-                Math.min(1, Math.max(0, p)));
+        float end = shape == 1 ? 7 * dp : shape == 2 ? 20 * u : 34 * u;
+        float radius = lerp(hugRadius(startHalfW), end, Math.min(1, Math.max(0, p)));
         drawBody(c, shown, Math.min(radius, Math.min(shown.width(), shown.height()) / 2),
                 Theme.alpha(0xFF000000, Math.round(242 * Math.max(0, Math.min(1, alpha)))),
                 p > 0.4f);
+        if (v == 5 || signature) aurora(c, signature ? Water.smooth(0.9f, 1.6f, t) : p, radius);
         if (face != null) {
             float seen = Water.smooth(0.45f, 0.9f, p) * (closeAt == 0 ? 1 : 1 - Water.smooth(0, 0.25f, out));
             face.setAlpha(seen);
         }
+    }
+
+    /** Cincin warna aurora yang berputar di tepi kartu. */
+    private void aurora(Canvas c, float s, float radius) {
+        float a = Math.max(0, Math.min(1, s)) * (closeAt == 0 ? 1 : 1 - Water.smooth(0, 0.3f,
+                since(closeAt)));
+        if (a <= 0.02f) return;
+        android.graphics.SweepGradient g = new android.graphics.SweepGradient(shown.centerX(),
+                shown.centerY(), new int[]{0xFF5FD8FF, 0xFFA98BFF, 0xFFFF8FC8, 0xFFFFD58A,
+                0xFF6DFFCF, 0xFF5FD8FF}, null);
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setRotate((SystemClock.uptimeMillis() % 3500) / 3500f * 360f, shown.centerX(),
+                shown.centerY());
+        g.setLocalMatrix(m);
+        paint.setShader(g);
+        paint.setStyle(Paint.Style.STROKE);
+        float[] width = {9, 5.5f, 3}, alpha = {26, 44, 70};
+        for (int i = 0; i < 3; i++) {
+            paint.setStrokeWidth(width[i] * dp);
+            paint.setAlpha(Math.round(alpha[i] * a));
+            c.drawRoundRect(shown, radius, radius, paint);
+        }
+        paint.setStrokeWidth(1.4f * dp);
+        paint.setAlpha(Math.round(255 * a));
+        c.drawRoundRect(shown, radius, radius, paint);
+        paint.setShader(null);
+        paint.setAlpha(255);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private void glow(Canvas c, float x, float y, float s) {

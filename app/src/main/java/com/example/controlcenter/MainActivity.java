@@ -1190,6 +1190,11 @@ public class MainActivity extends Activity {
                     put("frost", on);
                     sample.load();
                 }));
+        if (Build.VERSION.SDK_INT >= 31) {
+            ui.put(blur, ui.switchRow(R.drawable.ui_drop, "Buram langsung (real-time)",
+                    "Latar ikut bergerak tanpa potret. Mati otomatis bila perangkat melarang",
+                    Prefs.is(this, "liveBlur", true), on -> put("liveBlur", on)));
+        }
         int[] now = {PopupGlass.clearness(this),
                 Prefs.of(this).getInt(Frost.STRENGTH, Frost.NORMAL)};
         ui.add(blur, new LiquidBar(this, R.drawable.ui_drop, "Kebeningan kaca", 100, now[0],
@@ -1344,7 +1349,7 @@ public class MainActivity extends Activity {
                 new int[]{R.drawable.ui_drop, R.drawable.ui_bolt}, Island.SPEED,
                 Prefs.of(this).getInt(Island.SPEED, 0), 8);
         head("Bentuk kapsul");
-        choose("Bentuk kapsul", new String[]{"Bulat", "Kotak"}, null, Island.SHAPE,
+        choose("Bentuk kapsul", new String[]{"Bulat", "Kotak", "Membulat"}, null, Island.SHAPE,
                 Prefs.of(this).getInt(Island.SHAPE, 0), 8);
         head("Piringan musik");
         choose("Piringan musik", new String[]{"Sampul lagu", "CD"}, null, Island.DISC,
@@ -1352,25 +1357,31 @@ public class MainActivity extends Activity {
         note(root, "Sampul lagu: piringan berputar memakai gambar dari pemutar musik. Tanpa "
                 + "sampul, kembali ke CD.", Ui.SOFT, 6);
         head("Animasi notifikasi");
-        int an = Prefs.of(this).getInt(Island.ANIM, 0);
-        ui.add(root, ui.segment("Animasi notifikasi",
-                new String[]{"Tetesan", "Pegas", "Geser"}, null, an < 3 ? an : -1, i -> {
-                    put(Island.ANIM, i);
-                    rebuild();
-                }), 6);
-        ui.add(root, ui.segment("Animasi notifikasi 2",
-                new String[]{"Zoom", "Memudar", "Cahaya"}, null, an >= 3 ? an - 3 : -1, i -> {
-                    put(Island.ANIM, i + 3);
-                    rebuild();
-                }), 8);
+        int an = Island.anim(this);
+        String[][] rows = {{"Signature", "Tetesan", "Pegas"}, {"Geser", "Zoom", "Kabut"},
+                {"Aurora"}};
+        for (int r = 0; r < rows.length; r++) {
+            final int first = r * 3;
+            int mine = an >= first && an < first + rows[r].length ? an - first : -1;
+            ui.add(root, ui.segment("Animasi notifikasi " + (r + 1), rows[r], null, mine, i -> {
+                put(Island.ANIM, first + i);
+                rebuild();
+            }), r == rows.length - 1 ? 8 : 6);
+        }
+        note(root, "Signature: tetesan air, kartu kaca, lalu cincin cahaya aurora dan satu kilau. "
+                + "Aurora paling mencolok, Kabut paling tenang.", Ui.SOFT, 6);
         head("Paskan dengan kamera");
         LinearLayout fit = ui.add(root, bars(), 8);
         slider(fit, R.drawable.ui_height, "Jarak dari atas", Island.TOP, 60, 0,
                 v -> String.valueOf(v));
         slider(fit, R.drawable.ui_width, "Lebar kapsul", Island.WIDTH, 100, 45,
                 v -> String.valueOf(v));
+        slider(fit, R.drawable.ui_height, "Tinggi kapsul", Island.HIGH, 40, 10,
+                v -> String.valueOf(v));
         slider(fit, R.drawable.ui_width, "Lebar kapsul mendatar", Island.SIDE, 90, 46,
                 v -> Math.max(30, v) + " dp");
+        slider(fit, R.drawable.ui_height, "Tinggi kapsul mendatar", Island.SIDE_HIGH, 60, 32,
+                v -> Math.max(10, v) + " dp");
         ui.add(root, ui.button("Coba kapsul", true, 50, () -> run("kapsul")), 14);
     }
 

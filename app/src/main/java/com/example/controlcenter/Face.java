@@ -43,7 +43,7 @@ abstract class Face extends FrameLayout {
         return 28 * (1 - Water.spring(opened - start)) + 7 * Water.wobble(opened - start - 0.05f);
     }
 
-    /** Gaya gerak masuk isi: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 memudar, 5 cahaya. */
+    /** Gaya gerak masuk isi: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 kabut, 5 aurora, 6 Signature. */
     int style;
 
     private static float cubic(float x) {
@@ -62,6 +62,7 @@ abstract class Face extends FrameLayout {
             case 3: s = 0.5f + 0.5f * Water.spring(p, 4.6f, 9f); break;
             case 4: ty = 16 * (1 - cubic(p / 0.7f)); break;
             case 5: s = 1.09f - 0.09f * cubic(p / 0.7f); break;
+            case 6: s = 1.1f - 0.1f * cubic(p / 0.8f); ty = lift(start) * 0.5f; break;
             default: ty = lift(start); break;
         }
         v.setPivotX(v.getWidth() / 2f);
