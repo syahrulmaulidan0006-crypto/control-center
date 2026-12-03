@@ -208,6 +208,7 @@ class CapsuleView extends FrameLayout {
         swipeable = kind == Island.NOTICE && Prefs.is(getContext(), Island.SWIPE, true);
         card = kind;
         face = content;
+        face.style = kind == Island.NOTICE ? Island.anim(getContext()) : 0;
         closed = null;
         closeAt = 0;
         cardAt = SystemClock.uptimeMillis();
@@ -483,11 +484,31 @@ class CapsuleView extends FrameLayout {
                 : alpha) * (open ? 1 : 1 - smooth(0.15f, 0.5f, k));
         if (v == 5 && p > 0 && p < 1) glow(c, open ? t / 0.9f : 1 - p);
         surface(c, t);
+        if (v == 5) sweep(c, open ? clamp((t - 0.15f) / 0.9f) : 0);
         if ((v == 1 || v == 3) && clear < 1) {
             path.reset();
             path.addRoundRect(shape, radius, radius, Path.Direction.CW);
             water(c, 0xFF080C18, (1 - clear) * clamp(p * 4));
         }
+    }
+
+    /** Kilau cahaya miring yang melintas di atas kaca kartu. */
+    private void sweep(Canvas c, float s) {
+        if (s <= 0 || s >= 1 || shape.isEmpty()) return;
+        begin(c);
+        path.reset();
+        path.addRoundRect(shape, radius, radius, Path.Direction.CW);
+        c.clipPath(path);
+        float e = s * s * (3 - 2 * s);
+        float x = mix(shape.left - 70, shape.right + 70, e);
+        c.rotate(16, x, shape.centerY());
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new android.graphics.LinearGradient(x - 46, 0, x + 46, 0,
+                new int[]{0x00FFFFFF, 0x70FFFFFF, 0x00FFFFFF}, null,
+                android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(x - 46, shape.top - 80, x + 46, shape.bottom + 80, paint);
+        paint.setShader(null);
+        c.restore();
     }
 
     /** Riak cahaya yang menyebar dari kamera. */
@@ -595,7 +616,7 @@ class CapsuleView extends FrameLayout {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Theme.alpha(0xFF000000, Math.round(255 * (1 - smooth(0.7f, 1,
                 going)))));
-        float edge = Island.corner(getContext(), 18);
+        float edge = Island.hugEdge(getContext());
         c.drawRoundRect(x - w / 2, -24, x + w / 2, h, edge, edge, paint);
         float side = smooth(0.35f, 0.7f, t) * (1 - clamp(going * 3));
         // Tulisan di samping kamera menyingkir selagi kartu air terbuka.

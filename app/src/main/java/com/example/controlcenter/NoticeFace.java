@@ -194,14 +194,7 @@ class NoticeFace extends Face {
 
     @Override void time(float t, float c) {
         super.time(t, c);
-        reveal(head, 1.45f);
-        reveal(actions, 1.65f);
-    }
-
-    private void reveal(View v, float start) {
-        float a = seen(start);
-        v.setAlpha(a);
-        v.setTranslationY(lift(start) * u);
-        v.setVisibility(a <= 0 ? INVISIBLE : VISIBLE);
+        enter(head, style == 0 ? 1.45f : 1.26f);
+        enter(actions, style == 0 ? 1.65f : 1.42f);
     }
 }

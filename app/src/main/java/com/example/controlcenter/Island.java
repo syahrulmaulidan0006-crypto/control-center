@@ -49,7 +49,10 @@ class Island {
     static boolean square(Context c) { return Prefs.of(c).getInt(SHAPE, 0) == 1; }
 
     /** Sudut yang dipakai: pada bentuk kotak dibatasi agar tampak persegi bersudut halus. */
-    static float corner(Context c, float round) { return square(c) ? Math.min(round, 11) : round; }
+    static float corner(Context c, float round) { return square(c) ? Math.min(round * 0.22f, 8) : round; }
+
+    /** Sudut kapsul kecil di kamera: bulat penuh atau hampir siku. */
+    static float hugEdge(Context c) { return square(c) ? 4 : 18; }
 
     /** Piringan musik: sampul lagu (0) atau CD (1). */
     static boolean coverDisc(Context c) { return Prefs.of(c).getInt(DISC, 0) == 0; }

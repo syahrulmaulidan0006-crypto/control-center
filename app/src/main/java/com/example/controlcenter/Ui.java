@@ -34,6 +34,11 @@ final class Ui {
     int dp(float v) { return Math.round(v * d); }
 
     /** Latar halaman: biru tua yang menggelap ke bawah. */
+    static Drawable page(android.content.Context c) {
+        int[] k = Theme.page(c);
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, k);
+    }
+
     static Drawable page() {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xFF1F3F7E, 0xFF141B3D, 0xFF10171F});

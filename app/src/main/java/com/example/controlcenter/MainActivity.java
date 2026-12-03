@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         }
         ui = new Ui(this);
         LinearLayout whole = ui.column();
-        whole.setBackground(Ui.page());
+        whole.setBackground(Ui.page(this));
         // Isi yang digulir tidak boleh tembus ke balik tab bawah.
         whole.setClipChildren(true);
         root = ui.column();
