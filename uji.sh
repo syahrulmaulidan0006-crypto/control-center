@@ -19,9 +19,9 @@ atas() { adb exec-out screencap -p > $1.png; convert $1.png -crop 1080x90+0+0 -r
 deret() { n=$1; shift; convert "$@" -append -quality 80 $n.jpg; gambar $n; }
 petik() { adb exec-out screencap -p > $1.png; convert $1.png -crop 1080x90+0+0 -resize 720x -bordercolor red -border 2 $1.png; }
 rekam() { adb shell screenrecord --time-limit $2 --size 540x1140 /sdcard/$1.mp4 & REK=$!; sleep 1; }
-film() { # nama mulai lama tinggi
+film() { # nama mulai lama tinggi [fps]
   wait $REK; adb pull /sdcard/$1.mp4 . >/dev/null
-  ffmpeg -v error -i $1.mp4 -vf "fps=12,trim=start=$2:duration=$3,crop=540:$4:0:0,scale=180:-1,tile=6x5:padding=3:color=red" -frames:v 1 $1.png
+  ffmpeg -v error -i $1.mp4 -vf "fps=${5:-12},trim=start=$2:duration=$3,crop=540:$4:0:0,scale=180:-1,tile=6x5:padding=3:color=red" -frames:v 1 $1.png
   convert $1.png -quality 60 $1.jpg; gambar $1
 }
 buka() { adb shell input swipe $((1080*$1/100)) 5 $((1080*$1/100)) 900 $2; sleep 2.5; }
@@ -318,6 +318,7 @@ $AP -n $P/.MainActivity >/dev/null; sleep 2; atur liquidBlur 1; kirim --ei notif
 
 tanda v42-kapsul-musik-rekam
 dinding; kirim; sleep 4; penuh kr1 110
+atur capShape 2; kirim --ei notif 7; sleep 2.5; besar ks8; sleep 7; atur capShape 0
 kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; penuh kr2 110; besar kr2_layar; sleep 2
 kirim --ei setop 1; sleep 3; penuh kr3 110
 kirim --ei henti 1; sleep 2
@@ -330,21 +331,31 @@ saklar hideFullscreen false; atur notifyMode 0; app; kirim; sleep 5; besar ks1
 adb shell input tap 45 $((SHORT/2)); sleep 2.5; besar ks2
 adb shell input tap $((LONG-60)) $((SHORT-60)); sleep 2; besar ks3
 kirim --ei notif 7; sleep 2.5; besar ks4; sleep 7; besar ks5
+atur capShape 2; kirim --ei notif 7; sleep 2.5; besar ks8; sleep 7; atur capShape 0
 kirim --ei rekam 20; sleep 3; ketuk "=START NOW"; sleep 4; besar ks6
 kirim --ei setop 1; sleep 3; besar ks7
 kirim --ei henti 1; sleep 2
 adb shell settings put system user_rotation 0; sleep 6
 
-tanda v45-update43
+tanda v45-update44
 adb shell settings put system user_rotation 0; sleep 6
 saklar hideFullscreen false; atur notifyMode 0; atur capSide 46; atur capDisc 0; atur capShape 0
 dinding
-for a in 0 1 2 3 4 5; do atur noteAnim $a; rekam fa$a 6; kirim --ei notif 7; film fa$a 0.9 2.5 330; sleep 4; done
-atur capShape 1; atur noteAnim 1; rekam fk1 6; kirim --ei notif 7; film fk1 0.9 2.5 330; sleep 4
-atur noteAnim 0; rekam fk0 6; kirim --ei notif 7; film fk0 0.9 2.5 330; sleep 4
-atur capShape 0
+# Bentuk kapsul: bulat penuh, kotak, membulat; lalu tinggi dan lebar diubah.
+atur capMode 0; sleep 3
+for sh in 0 1 2; do atur capShape $sh; sleep 3; atas hs$sh; done
+atur capShape 0; atur capHigh 30; sleep 3; atas hs_tinggi
+atur capHigh 0; sleep 3; atas hs_rendah
+atur capHigh 10; atur capWidth 5; sleep 3; atas hs_sempit
+atur capWidth 45; sleep 2
+# Tujuh animasi notifikasi.
+for a in 0 1; do atur noteAnim $a; rekam fa$a 8; kirim --ei notif 7; film fa$a 0.9 5 330 6; sleep 4; done
+for a in 2 3 4 5 6; do atur noteAnim $a; rekam fa$a 6; kirim --ei notif 7; film fa$a 0.9 2.5 330; sleep 4; done
+atur capShape 1; atur noteAnim 0; rekam fk1 8; kirim --ei notif 7; film fk1 0.9 5 330 6; sleep 4
+atur capShape 2; rekam fk2 8; kirim --ei notif 7; film fk2 0.9 5 330 6; sleep 4
+atur capShape 0; atur noteAnim 0
 tanda v44-kaca-tema
-for k in 0 8 9 15; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
+for k in 0 9; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 0
 tanda kembalikan
 tab Lanjutan; ketuk "=Pulihkan"; sleep 8; besar sesudah_kembalikan; bendera kembali; app; sleep 4; penuh z1
