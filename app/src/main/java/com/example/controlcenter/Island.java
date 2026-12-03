@@ -43,22 +43,45 @@ class Island {
             ON_MUSIC = "capMusic", HUG_MUSIC = "capHug", ON_TIMER = "capTimer",
             NOTIFY = "notifyMode", CHARGING = "chargeShow", TIMER_END = "timerEnd",
             READ = "noteRead", SPEED = "noteSpeed", SWIPE = "swipeClose",
-            SHAPE = "capShape", SIDE = "capSide", DISC = "capDisc", ANIM = "noteAnim";
+            SHAPE = "capShape", SIDE = "capSide", DISC = "capDisc", ANIM = "noteAnim2",
+            HIGH = "capHigh", SIDE_HIGH = "capSideHigh";
 
-    /** Bentuk kapsul: bulat (0) atau kotak (1). */
-    static boolean square(Context c) { return Prefs.of(c).getInt(SHAPE, 0) == 1; }
+    /** Bentuk kapsul: 0 bulat penuh, 1 kotak, 2 kotak membulat. */
+    static int shape(Context c) { return Prefs.of(c).getInt(SHAPE, 0); }
 
-    /** Sudut yang dipakai: pada bentuk kotak dibatasi agar tampak persegi bersudut halus. */
-    static float corner(Context c, float round) { return square(c) ? Math.min(round * 0.22f, 8) : round; }
+    static boolean square(Context c) { return shape(c) == 1; }
 
-    /** Sudut kapsul kecil di kamera: bulat penuh atau hampir siku. */
-    static float hugEdge(Context c) { return square(c) ? 4 : 18; }
+    /** Bulat penuh: ujung kapsul setengah lingkaran sempurna. */
+    static boolean pill(Context c) { return shape(c) == 0; }
+
+    /** Sudut kartu: bulat mengikuti desain, kotak bersudut halus, atau membulat sedang. */
+    static float corner(Context c, float round) {
+        int s = shape(c);
+        return s == 1 ? Math.min(round * 0.22f, 8) : s == 2 ? Math.min(round * 0.6f, 22) : round;
+    }
+
+    /** Sudut kapsul kecil di kamera untuk bentuk selain bulat penuh. */
+    static float hugEdge(Context c) { return shape(c) == 1 ? 4 : 11; }
 
     /** Piringan musik: sampul lagu (0) atau CD (1). */
     static boolean coverDisc(Context c) { return Prefs.of(c).getInt(DISC, 0) == 0; }
 
-    /** Animasi notifikasi: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 memudar, 5 cahaya. */
-    static int anim(Context c) { return Prefs.of(c).getInt(ANIM, 0); }
+    /**
+     * Pilihan animasi notifikasi: 0 Signature, 1 Tetesan, 2 Pegas, 3 Geser, 4 Zoom,
+     * 5 Kabut, 6 Aurora.
+     */
+    static int anim(Context c) {
+        return Math.max(0, Math.min(6, Prefs.of(c).getInt(ANIM, 0)));
+    }
+
+    /**
+     * Nomor gaya yang dipakai penggambar: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 kabut,
+     * 5 aurora, 6 Signature (tetesan dengan cahaya aurora).
+     */
+    static int style(Context c) {
+        int a = anim(c);
+        return a == 0 ? 6 : a - 1;
+    }
 
     /** Lama notifikasi dibaca sesudah terbuka penuh: 2 sampai 10 detik. */
     static long readMillis(Context c) {
@@ -445,6 +468,7 @@ class Island {
         float bar = id > 0 ? service.getResources().getDimensionPixelSize(id)
                 : 28 * screen.density;
         camera.bottom = bar / unit;
+        camera.top = Math.max(1, camera.bottom - 22);
         DisplayCutout cutout = display.getCutout();
         Rect hole = cutout == null ? null : cutout.getBoundingRectTop();
         // Lubang yang terlalu lebar bukan kamera di tengah; pakai perkiraan.
@@ -452,7 +476,9 @@ class Island {
             camera.shift = (hole.exactCenterX() - screen.widthPixels / 2f) / unit;
             camera.width = hole.width() / unit;
             camera.bottom = hole.bottom / unit;
+            camera.top = hole.top / unit;
         }
+        camera.top = Math.max(0.5f, camera.top - offset / unit);
         camera.bottom = Math.max(20, Math.min(70, camera.bottom - offset / unit));
         camera.width = Math.max(30, Math.min(150, camera.width));
         camera.hug = 170 + Prefs.of(service).getInt(WIDTH, 45) * 1.3f;

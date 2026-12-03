@@ -62,7 +62,7 @@ class CapsuleView extends FrameLayout {
     /** Letak kamera dalam satuan desain. */
     static class Camera {
         /** Geser dari tengah layar, lebar, dan tepi bawahnya. */
-        float shift, width = 60, bottom = 28;
+        float shift, width = 60, bottom = 28, top = 6;
         /** Lebar kapsul saat memeluk kamera, sesuai pengaturan. */
         float hug = 228;
     }
@@ -97,7 +97,7 @@ class CapsuleView extends FrameLayout {
     /** Sisa waktu animasi buka dalam milidetik. */
     long opening() {
         if (card != Island.NOTICE) return 0;
-        float lead = variant() == 0 ? 1.75f : 1.0f;
+        float lead = dropLike() ? 1.75f : 1.0f;
         return Math.max(0, Math.round((lead / openRate - since(cardAt)) * 1000));
     }
 
@@ -146,7 +146,15 @@ class CapsuleView extends FrameLayout {
 
     int hug() { return hug; }
 
-    private float hugTall() { return Math.max(36, camera.bottom + 8); }
+    /** Jarak kapsul dari tepi lubang kamera, dari pengaturan tinggi kapsul. */
+    private float margin() {
+        return 3 + Prefs.of(getContext()).getInt(Island.HIGH, 10) * 0.6f;
+    }
+
+    private float hugTall() { return Math.max(30, camera.bottom + margin()); }
+
+    /** Tepi atas kapsul bulat penuh: memeluk lubang kamera dengan jarak yang sama di atas. */
+    private float pillTop() { return Math.max(0.5f, camera.top - margin()); }
 
     private float hugTarget() {
         float least = camera.width + 112;
@@ -208,7 +216,7 @@ class CapsuleView extends FrameLayout {
         swipeable = kind == Island.NOTICE && Prefs.is(getContext(), Island.SWIPE, true);
         card = kind;
         face = content;
-        face.style = kind == Island.NOTICE ? Island.anim(getContext()) : 0;
+        face.style = kind == Island.NOTICE ? Island.style(getContext()) : 0;
         closed = null;
         closeAt = 0;
         cardAt = SystemClock.uptimeMillis();
@@ -234,11 +242,17 @@ class CapsuleView extends FrameLayout {
 
     /** Animasi notifikasi selain tetesan lebih singkat; isi kartu dimajukan menyesuaikan. */
     private int variant() {
-        return card == Island.NOTICE ? Island.anim(getContext()) : 0;
+        return card == Island.NOTICE ? Island.style(getContext()) : 0;
+    }
+
+    /** Tetesan dan Signature memakai gerak tetesan air; lainnya gerak sederhana. */
+    private boolean dropLike() {
+        int v = variant();
+        return v == 0 || v == 6;
     }
 
     private float closeTime() {
-        return card == Island.NOTICE ? (variant() == 0 ? 1.95f : 0.7f) : 1.05f;
+        return card == Island.NOTICE ? (dropLike() ? 1.95f : 0.7f) : 1.05f;
     }
 
     void kick() {
@@ -281,8 +295,10 @@ class CapsuleView extends FrameLayout {
                 if (done != null) done.run();
                 moving = true;
             } else {
-                face.time(variant() == 0 ? t : t + 1.0f, c);
+                face.time(dropLike() ? t : t + 1.0f, c);
                 if (t < 2.6f || c >= 0) moving = true;
+                // Cahaya aurora berputar selama kartu terbuka.
+                if (card == Island.NOTICE && (variant() == 5 || variant() == 6)) moving = true;
                 if (face.live() || card == Island.CHARGE || card == Island.MUSIC) {
                     face.invalidate();
                 }
@@ -321,7 +337,7 @@ class CapsuleView extends FrameLayout {
                 c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * fade()));
                 c.translate(dragX, dragY);
             }
-            if (card == Island.NOTICE && variant() != 0) simple(c, t, k, variant());
+            if (card == Island.NOTICE && !dropLike()) simple(c, t, k, variant());
             else if (card == Island.NOTICE) drop(c, t, k);
             else flow(c, t, k);
             if (moved) c.restore();
@@ -392,6 +408,12 @@ class CapsuleView extends FrameLayout {
         }
         clear = smooth(1.2f, 1.75f, t) * (k < 0 ? 1 : 1 - smooth(0.15f, 0.55f, k));
         surface(c, t);
+        if (variant() == 6 && spreading) {
+            // Signature: cahaya aurora menyala sesudah kartu mendarat, lalu satu kilau melintas.
+            aurora(c, smooth(1.5f, 2.3f, t) * (k < 0 ? 1 : 1 - smooth(0, 0.4f, k))
+                    * (1 - 0.45f * smooth(2.6f, 4.0f, t)));
+            sweep(c, k < 0 ? clamp((t - 2.3f) / 1.1f) : 0);
+        }
         if (clear >= 1) return;
         path.reset();
         if (spreading) path.addRoundRect(shape, radius, radius, Path.Direction.CW);
@@ -459,6 +481,12 @@ class CapsuleView extends FrameLayout {
             float e = open ? outBack(u, 0.9f) : outCubic(q);
             y = top - (tall + top + 16) * (1 - e);
             alpha = open ? clamp(u * 3) : 1;
+            // Memanjang saat jatuh, lalu menggepeng sebentar saat mendarat.
+            float fall = open ? clamp(1 - u / 0.62f) : 0;
+            float land = open ? (float) Math.sin(Math.PI * clamp((u - 0.5f) / 0.4f)) : 0;
+            w = CARD * (1 - 0.06f * fall + 0.04f * land);
+            h = tall * (1 + 0.14f * fall - 0.07f * land);
+            y += (tall - h) * land;
         } else if (v == 3) {
             // Membesar dari titik kamera dengan sedikit melampaui ukuran akhir.
             float e = open ? outBack(u, 1.15f) : outCubic(q);
@@ -482,14 +510,76 @@ class CapsuleView extends FrameLayout {
                 Math.min(w, h) / 2);
         clear = (v == 1 || v == 3 ? smooth(0.3f, 0.8f, q) : v == 2 ? clamp(alpha)
                 : alpha) * (open ? 1 : 1 - smooth(0.15f, 0.5f, k));
-        if (v == 5 && p > 0 && p < 1) glow(c, open ? t / 0.9f : 1 - p);
+        if (v == 3 && p > 0 && p < 1) glow(c, open ? t / 0.9f : 1 - p);
+        if (v == 4) veil(c, open ? smooth(0, 0.9f, t) : 1 - smooth(0, 0.5f, k));
         surface(c, t);
-        if (v == 5) sweep(c, open ? clamp((t - 0.15f) / 0.9f) : 0);
+        if (v == 1 && open) rimLight(c, (float) Math.sin(Math.PI * clamp((t - 0.12f) / 0.6f)));
+        if (v == 5) {
+            // Cincin cahaya menyala besar, lalu mengecil jadi garis tipis yang terus berputar.
+            aurora(c, open ? smooth(0.05f, 0.7f, t) * (1 - 0.55f * smooth(1.2f, 2.7f, t))
+                    : 0.45f * (1 - smooth(0, 0.35f, k)));
+            sweep(c, open ? clamp((t - 0.7f) / 1.1f) : 0);
+        }
         if ((v == 1 || v == 3) && clear < 1) {
             path.reset();
             path.addRoundRect(shape, radius, radius, Path.Direction.CW);
             water(c, 0xFF080C18, (1 - clear) * clamp(p * 4));
         }
+    }
+
+    /** Cincin warna aurora yang berputar di tepi kartu, dengan pendar lembut di luarnya. */
+    private void aurora(Canvas c, float s) {
+        if (s <= 0.01f || shape.isEmpty()) return;
+        begin(c);
+        float turn = (SystemClock.uptimeMillis() % 3500) / 3500f * 360f;
+        android.graphics.SweepGradient g = new android.graphics.SweepGradient(shape.centerX(),
+                shape.centerY(), new int[]{0xFF5FD8FF, 0xFFA98BFF, 0xFFFF8FC8, 0xFFFFD58A,
+                0xFF6DFFCF, 0xFF5FD8FF}, null);
+        place.setRotate(turn, shape.centerX(), shape.centerY());
+        g.setLocalMatrix(place);
+        paint.setShader(g);
+        paint.setStyle(Paint.Style.STROKE);
+        float[] width = {16, 10, 5}, alpha = {26, 44, 70};
+        for (int i = 0; i < 3; i++) {
+            paint.setStrokeWidth(width[i]);
+            paint.setAlpha(Math.round(alpha[i] * clamp(s)));
+            c.drawRoundRect(shape, radius, radius, paint);
+        }
+        paint.setStrokeWidth(2.4f);
+        paint.setAlpha(Math.round(255 * clamp(s)));
+        c.drawRoundRect(shape, radius, radius, paint);
+        paint.setShader(null);
+        paint.setAlpha(255);
+        paint.setStyle(Paint.Style.FILL);
+        c.restore();
+    }
+
+    /** Kilat tepi putih sesaat saat kartu pegas membesar. */
+    private void rimLight(Canvas c, float s) {
+        if (s <= 0.01f || shape.isEmpty()) return;
+        begin(c);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(7);
+        paint.setColor(Theme.alpha(0xFF9CC8FF, Math.round(60 * s)));
+        c.drawRoundRect(shape, radius, radius, paint);
+        paint.setStrokeWidth(1.6f);
+        paint.setColor(Theme.alpha(0xFFFFFFFF, Math.round(190 * s)));
+        c.drawRoundRect(shape, radius, radius, paint);
+        paint.setStyle(Paint.Style.FILL);
+        c.restore();
+    }
+
+    /** Selubung gelap tipis dari atas supaya tulisan terbaca di wallpaper terang. */
+    private void veil(Canvas c, float s) {
+        if (s <= 0.01f) return;
+        float w = getWidth(), h = getHeight();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new android.graphics.RadialGradient(w / 2, 0, w * 0.5f,
+                Theme.alpha(0xFF0C0A28, Math.round(140 * clamp(s))), 0x000C0A28,
+                android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, paint);
+        paint.setShader(null);
     }
 
     /** Kilau cahaya miring yang melintas di atas kaca kartu. */
@@ -616,8 +706,14 @@ class CapsuleView extends FrameLayout {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Theme.alpha(0xFF000000, Math.round(255 * (1 - smooth(0.7f, 1,
                 going)))));
-        float edge = Island.hugEdge(getContext());
-        c.drawRoundRect(x - w / 2, -24, x + w / 2, h, edge, edge, paint);
+        if (Island.pill(getContext())) {
+            // Bulat penuh: memeluk lubang kamera dengan ujung setengah lingkaran.
+            float t0 = Math.min(pillTop(), h * 0.4f), edge = Math.min(w / 2, (h - t0) / 2);
+            c.drawRoundRect(x - w / 2, t0, x + w / 2, h, edge, edge, paint);
+        } else {
+            float edge = Island.hugEdge(getContext());
+            c.drawRoundRect(x - w / 2, -24, x + w / 2, h, edge, edge, paint);
+        }
         float side = smooth(0.35f, 0.7f, t) * (1 - clamp(going * 3));
         // Tulisan di samping kamera menyingkir selagi kartu air terbuka.
         if (card != Island.NONE && card != Island.NOTICE) {
@@ -631,7 +727,8 @@ class CapsuleView extends FrameLayout {
     /** Isi di kiri dan kanan kamera. */
     private void sides(Canvas c, int kind, float left, float right, float alpha) {
         if (kind == Island.IDLE) return;
-        float y = hugTall() / 2, from = left + 22, to = right - 16;
+        float y = Island.pill(getContext()) ? (pillTop() + hugTall()) / 2 : hugTall() / 2,
+                from = left + 22, to = right - 16;
         c.saveLayerAlpha(left, 0, right, hugTall() + 4, Math.round(255 * alpha));
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);

@@ -643,8 +643,21 @@ public class OverlayService extends AccessibilityService {
         return Build.VERSION.SDK_INT >= 30 && Prefs.is(this, "frost", true) && !Frost.failed();
     }
 
+    /**
+     * Buram langsung dari sistem (Android 12+): layar di belakang panel ikut bergerak. Bila
+     * perangkat mematikannya (hemat baterai atau efek buram dimatikan), kembali ke potret layar.
+     */
+    private boolean liveBlur() {
+        return Build.VERSION.SDK_INT >= 31 && Prefs.is(this, "liveBlur", true)
+                && wm != null && wm.isCrossWindowBlurEnabled();
+    }
+
     /** Latar di sekeliling kaca. */
     private android.graphics.drawable.Drawable backdrop() {
+        if (frosting() && liveBlur()) {
+            // Buramnya digambar sistem secara langsung; kita hanya memberi warna gelap.
+            return new ColorDrawable(Theme.alpha(BACKGROUND, Frost.dark(Glass.clear)));
+        }
         if (frosting()) {
             // Mode buram: seluruh latar diburamkan. Mode bening: gelapnya disamakan saja.
             return Glass.style == PopupGlass.FROSTED || Frost.liquidBlur(this) > 0
@@ -808,9 +821,12 @@ public class OverlayService extends AccessibilityService {
         iconsCovered();
         deck.fade(Math.max(0, Math.min(1, progress)));
         if (Build.VERSION.SDK_INT >= 31) {
+            boolean live = frosting() && liveBlur() && (Glass.style == PopupGlass.FROSTED
+                    || Frost.liquidBlur(this) > 0);
             int target = Math.max(1, Math.round(
                     // Dengan kaca bening asli, buramnya kita gambar sendiri.
-                    (frosting() ? 0 : dp(40) * (1 - 0.8f * Glass.clear) * Frost.amount(this))
+                    (frosting() && !live ? 0 : dp(40) * (frosting() ? 1 : 1 - 0.8f * Glass.clear)
+                            * Frost.amount(this))
                             * Math.max(0, Math.min(1, progress))));
             if (Math.abs(target - blur) >= dp(3) || progress >= 1 || progress <= 0) {
                 blur = target;

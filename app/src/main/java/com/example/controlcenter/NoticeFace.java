@@ -194,7 +194,7 @@ class NoticeFace extends Face {
 
     @Override void time(float t, float c) {
         super.time(t, c);
-        enter(head, style == 0 ? 1.45f : 1.26f);
-        enter(actions, style == 0 ? 1.65f : 1.42f);
+        enter(head, style == 0 || style == 6 ? 1.45f : 1.26f);
+        enter(actions, style == 0 || style == 6 ? 1.65f : 1.42f);
     }
 }
