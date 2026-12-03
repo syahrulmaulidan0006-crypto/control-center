@@ -87,6 +87,19 @@ class Liquid {
         paint.setColor(0xFFFFFFFF);
         c.drawPath(path, paint);
         paint.setShader(null);
+        // Garis terang tipis di puncak isian: permukaan cairan terlihat berkilau.
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.6f * d);
+        paint.setColor(Theme.alpha(0xFFFFFFFF, Math.round(200 * Math.min(1, level * 6))));
+        float y0 = surface + height(0, w, tall, t, 1f);
+        path.reset();
+        path.moveTo(0, y0);
+        for (int i = 1; i <= 24; i++) {
+            float x = w * i / 24f;
+            path.lineTo(x, surface + height(x, w, tall, t, 1f));
+        }
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
         return moving;
     }
 
