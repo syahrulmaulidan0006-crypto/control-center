@@ -116,7 +116,24 @@ final class Theme {
         int i = index(c);
         glaze = i < FIRST ? 0xFFFFFFFF
                 : mix(THEMES[i - FIRST][i == GOLD ? 4 : 6], 0xFFFFFFFF, 0.3f);
-        scrim = i < FIRST ? 0xFF000000 : mix(0xFF080D26, glaze, 0.16f);
+        scrim = i < FIRST ? 0xFF000000 : mix(0xFF080D26, THEMES[i - FIRST][i == GOLD ? 4 : 6], 0.30f);
+    }
+
+    /** Tiga warna latar halaman aplikasi: tiap pilihan punya suasananya sendiri. */
+    static int[] page(Context c) {
+        int i = index(c);
+        int night = 0xFF070B16;
+        if (i == 0) return new int[]{0xFF1F3F7E, 0xFF141B3D, 0xFF10171F};
+        if (i == 2) return new int[]{0xFF1A1A1F, 0xFF0F0F13, 0xFF050507};
+        if (i == 3) return new int[]{0xFF4B5262, 0xFF2B303C, 0xFF14171E};
+        if (i == 4) return new int[]{0xFF8798B8, 0xFF4A5875, 0xFF1C2336};
+        if (i < FIRST) {
+            int a = COLORS[i];
+            return new int[]{mix(a, night, 0.50f), mix(a, night, 0.78f), mix(a, night, 0.92f)};
+        }
+        int[] t = THEMES[i - FIRST];
+        int a = t[i == GOLD ? 4 : 0], b = t[6], d = t[8];
+        return new int[]{mix(a, night, 0.42f), mix(b, night, 0.72f), mix(d, night, 0.9f)};
     }
 
     /** Gradasi sebuah pilihan, terang ke pekat; null untuk warna polos. */
@@ -188,13 +205,16 @@ final class Theme {
         Wash(int[] colors) { this.colors = colors; }
 
         @Override protected void onBoundsChange(Rect b) {
-            float[][] spots = {{0.12f, 0.14f}, {0.92f, 0.34f}, {0.30f, 0.94f}};
+            float[][][] sets = {{{0.12f, 0.14f}, {0.92f, 0.34f}, {0.30f, 0.94f}},
+                    {{0.88f, 0.10f}, {0.10f, 0.50f}, {0.80f, 0.92f}},
+                    {{0.50f, 0.05f}, {0.05f, 0.80f}, {0.95f, 0.65f}}};
+            float[][] spots = sets[Math.abs(Integer.hashCode(colors[0])) % 3];
             float radius = Math.max(1, Math.max(b.width(), b.height()) * 0.55f);
             for (int i = 0; i < 3; i++) {
                 Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
                 p.setShader(new RadialGradient(b.left + b.width() * spots[i][0],
                         b.top + b.height() * spots[i][1], radius,
-                        Theme.alpha(colors[i], 0x5C), Theme.alpha(colors[i], 0),
+                        Theme.alpha(colors[i], 0x9E), Theme.alpha(colors[i], 0),
                         Shader.TileMode.CLAMP));
                 paints[i] = p;
             }

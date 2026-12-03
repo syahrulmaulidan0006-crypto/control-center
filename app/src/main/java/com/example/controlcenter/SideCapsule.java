@@ -163,6 +163,7 @@ final class SideCapsule extends FrameLayout {
         card = kind;
         centered = middle;
         face = content;
+        face.style = kind == Island.NOTICE ? variant : 0;
         closed = null;
         closeAt = 0;
         cardAt = SystemClock.uptimeMillis();
@@ -387,7 +388,7 @@ final class SideCapsule extends FrameLayout {
             alpha = q;
             if (v == 5 && p > 0 && p < 1) glow(c, fromX, fromY, closeAt == 0 ? p : 1 - p);
         }
-        float end = square ? 12 * dp : 34 * u;
+        float end = square ? 7 * dp : 34 * u;
         float radius = lerp(square ? Math.min(startHalfW, 10 * dp) : startHalfW, end,
                 Math.min(1, Math.max(0, p)));
         drawBody(c, shown, Math.min(radius, Math.min(shown.width(), shown.height()) / 2),

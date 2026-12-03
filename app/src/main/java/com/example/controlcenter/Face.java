@@ -43,6 +43,37 @@ abstract class Face extends FrameLayout {
         return 28 * (1 - Water.spring(opened - start)) + 7 * Water.wobble(opened - start - 0.05f);
     }
 
+    /** Gaya gerak masuk isi: 0 tetesan, 1 pegas, 2 geser, 3 zoom, 4 memudar, 5 cahaya. */
+    int style;
+
+    private static float cubic(float x) {
+        x = Math.max(0, Math.min(1, x));
+        return 1 - (1 - x) * (1 - x) * (1 - x);
+    }
+
+    /** Menampilkan satu bagian isi dengan gerak masuk sesuai gaya animasi. */
+    void enter(View v, float start) {
+        float a = seen(start);
+        float p = opened - start;
+        float tx = 0, ty = 0, s = 1;
+        switch (style) {
+            case 1: s = 0.78f + 0.22f * Water.spring(p, 4.2f, 10f); break;
+            case 2: tx = -54 * (1 - cubic(p / 0.55f)); break;
+            case 3: s = 0.5f + 0.5f * Water.spring(p, 4.6f, 9f); break;
+            case 4: ty = 16 * (1 - cubic(p / 0.7f)); break;
+            case 5: s = 1.09f - 0.09f * cubic(p / 0.7f); break;
+            default: ty = lift(start); break;
+        }
+        v.setPivotX(v.getWidth() / 2f);
+        v.setPivotY(v.getHeight() / 2f);
+        v.setAlpha(a);
+        v.setTranslationX(tx * u);
+        v.setTranslationY(ty * u);
+        v.setScaleX(s);
+        v.setScaleY(s);
+        v.setVisibility(a <= 0 ? INVISIBLE : VISIBLE);
+    }
+
     int px(float v) { return Math.round(v * u); }
 
     TextView text(String value, float size, int color, boolean bold) {

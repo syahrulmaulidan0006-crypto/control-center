@@ -145,22 +145,39 @@ class MusicFace extends Face {
             c.drawBitmap(art, from, new RectF(cx - r, cy - r, cx + r, cy + r),
                     new Paint(Paint.FILTER_BITMAP_FLAG));
             c.restore();
+            // Alur halus seperti permukaan piringan.
             paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(0.5f, r * 0.012f));
+            paint.setColor(0x22000000);
+            c.drawCircle(cx, cy, r * 0.84f, paint);
+            c.drawCircle(cx, cy, r * 0.70f, paint);
+            c.drawCircle(cx, cy, r * 0.56f, paint);
+            // Tepi piringan.
             paint.setStrokeWidth(Math.max(1, r * 0.05f));
-            paint.setColor(0x59FFFFFF);
+            paint.setColor(0x66FFFFFF);
             c.drawCircle(cx, cy, r - paint.getStrokeWidth() / 2, paint);
+            // Cincin pusat dan lubang tengah.
             paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x66101420);
+            c.drawCircle(cx, cy, Math.max(3, r * 0.27f), paint);
+            paint.setColor(0xFFE9ECF4);
+            c.drawCircle(cx, cy, Math.max(2.4f, r * 0.17f), paint);
             paint.setColor(0xFF0B0F1C);
-            c.drawCircle(cx, cy, Math.max(2, r * 0.15f), paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(0x80FFFFFF);
-            paint.setStrokeWidth(Math.max(0.8f, r * 0.04f));
-            c.drawCircle(cx, cy, Math.max(2, r * 0.15f), paint);
-            paint.setStyle(Paint.Style.FILL);
+            c.drawCircle(cx, cy, Math.max(1.6f, r * 0.11f), paint);
         } else {
             c.drawBitmap(disc(context), null, new RectF(cx - r, cy - r, cx + r, cy + r), paint);
         }
         c.restore();
+        if (art != null && Island.coverDisc(context)) {
+            // Kilau tetap diam di atas piringan yang berputar.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new android.graphics.SweepGradient(cx, cy,
+                    new int[]{0x00FFFFFF, 0x4DFFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x38FFFFFF,
+                            0x00FFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.08f, 0.2f, 0.5f, 0.58f, 0.7f, 1f}));
+            c.drawCircle(cx, cy, r, paint);
+            paint.setShader(null);
+        }
     }
 
     private int layer(Canvas c, float start) {
@@ -175,22 +192,38 @@ class MusicFace extends Face {
         Lyrics.Result lyrics = island.lyrics();
         long total = island.duration(), now = island.position();
 
-        // Piringan keluar dari belakang sampul.
-        int saved = layer(c, 0.6f);
-        float out = Water.spring(opened - 1.0f)
-                * (closing < 0 ? 1 : 1 - Water.smooth(0, 0.2f, closing));
-        float dx = 63 + 42 * out;
-        paint.setShadowLayer(10, 0, 6, 0x73000000);
-        paint.setColor(0xFF000000);
-        c.drawCircle(dx, 60, 42, paint);
-        paint.clearShadowLayer();
-        paint.setColor(0xFFFFFFFF);
-        drawDisc(getContext(), c, paint, dx, 60, 43, angle(island.playing()), island.cover());
-        c.restoreToCount(saved);
+        Bitmap art = island.cover();
+        if (art != null && Island.coverDisc(getContext())) {
+            // Satu piringan besar bergambar sampul lagu yang berputar pelan.
+            int saved = layer(c, 0.55f);
+            float pop = Math.max(0.01f, Water.spring(opened - 0.6f, 4.5f, 8f));
+            float rr = 47 * Math.min(1.08f, pop);
+            paint.setShadowLayer(16, 0, 7, 0x80000000);
+            paint.setColor(0xFF000000);
+            c.drawCircle(63, 60, rr - 1, paint);
+            paint.clearShadowLayer();
+            paint.setColor(0xFFFFFFFF);
+            drawDisc(getContext(), c, paint, 63, 60, rr, angle(island.playing()), art);
+            c.restoreToCount(saved);
+        } else {
+            // Piringan keluar dari belakang sampul.
+            int saved = layer(c, 0.6f);
+            float out = Water.spring(opened - 1.0f)
+                    * (closing < 0 ? 1 : 1 - Water.smooth(0, 0.2f, closing));
+            float dx = 63 + 42 * out;
+            paint.setShadowLayer(10, 0, 6, 0x73000000);
+            paint.setColor(0xFF000000);
+            c.drawCircle(dx, 60, 42, paint);
+            paint.clearShadowLayer();
+            paint.setColor(0xFFFFFFFF);
+            drawDisc(getContext(), c, paint, dx, 60, 43, angle(island.playing()), null);
+            c.restoreToCount(saved);
 
-        saved = layer(c, 0.55f);
-        cover(c);
-        c.restoreToCount(saved);
+            saved = layer(c, 0.55f);
+            cover(c);
+            c.restoreToCount(saved);
+        }
+        int saved;
 
         saved = layer(c, 0.7f);
         centered(c, island.title().isEmpty() ? "Sedang diputar" : island.title(), 32, 19,
