@@ -124,11 +124,42 @@ class MusicFace extends Face {
 
     static void drawDisc(Context context, Canvas c, Paint paint, float cx, float cy, float r,
             float turn) {
-        Bitmap image = disc(context);
+        drawDisc(context, c, paint, cx, cy, r, turn, null);
+    }
+
+    /** Piringan berputar: sampul lagu bila ada dan dipilih, kalau tidak gambar CD. */
+    static void drawDisc(Context context, Canvas c, Paint paint, float cx, float cy, float r,
+            float turn, Bitmap art) {
         c.save();
         c.rotate(turn, cx, cy);
         paint.setShader(null);
-        c.drawBitmap(image, null, new RectF(cx - r, cy - r, cx + r, cy + r), paint);
+        if (art != null && Island.coverDisc(context)) {
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW);
+            c.save();
+            c.clipPath(clip);
+            float side = Math.min(art.getWidth(), art.getHeight());
+            android.graphics.Rect from = new android.graphics.Rect(
+                    (art.getWidth() - (int) side) / 2, (art.getHeight() - (int) side) / 2,
+                    (art.getWidth() + (int) side) / 2, (art.getHeight() + (int) side) / 2);
+            c.drawBitmap(art, from, new RectF(cx - r, cy - r, cx + r, cy + r),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            c.restore();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1, r * 0.05f));
+            paint.setColor(0x59FFFFFF);
+            c.drawCircle(cx, cy, r - paint.getStrokeWidth() / 2, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF0B0F1C);
+            c.drawCircle(cx, cy, Math.max(2, r * 0.15f), paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0x80FFFFFF);
+            paint.setStrokeWidth(Math.max(0.8f, r * 0.04f));
+            c.drawCircle(cx, cy, Math.max(2, r * 0.15f), paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else {
+            c.drawBitmap(disc(context), null, new RectF(cx - r, cy - r, cx + r, cy + r), paint);
+        }
         c.restore();
     }
 
@@ -154,7 +185,7 @@ class MusicFace extends Face {
         c.drawCircle(dx, 60, 42, paint);
         paint.clearShadowLayer();
         paint.setColor(0xFFFFFFFF);
-        drawDisc(getContext(), c, paint, dx, 60, 43, angle(island.playing()));
+        drawDisc(getContext(), c, paint, dx, 60, 43, angle(island.playing()), island.cover());
         c.restoreToCount(saved);
 
         saved = layer(c, 0.55f);

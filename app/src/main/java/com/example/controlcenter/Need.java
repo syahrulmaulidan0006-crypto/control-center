@@ -20,7 +20,7 @@ enum Need {
     LISTENER(1, R.drawable.ui_listen, "Akses notifikasi",
             "Popup masuk, kapsul, musik, lirik, ikon notifikasi"),
     NOTIFY(1, R.drawable.ui_appnote, "Notifikasi aplikasi ini",
-            "Tanda \"Control Center aktif\", tes popup, kontrol rekam"),
+            "Tanda \"S Center aktif\", tes popup, kontrol rekam"),
     BATTERY(2, R.drawable.ui_battery, "Bebas penghemat baterai",
             "Layanan tidak dimatikan sistem"),
     AUTOSTART(2, R.drawable.ui_rocket, "Mulai otomatis",

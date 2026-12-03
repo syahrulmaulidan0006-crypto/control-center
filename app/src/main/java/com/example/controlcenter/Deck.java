@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Wadah dua halaman: pusat notifikasi di kiri dan Control Center di kanan.
+ * Wadah dua halaman: pusat notifikasi di kiri dan S Center di kanan.
  * Halaman mengikuti jari saat digeser ke samping.
  */
 class Deck extends FrameLayout {

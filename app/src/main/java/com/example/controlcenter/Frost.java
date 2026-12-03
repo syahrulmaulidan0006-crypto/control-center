@@ -437,15 +437,18 @@ final class Frost {
         light.setShader(null);
         light.setStyle(Paint.Style.FILL);
         // Di dalam kaca hanya sedikit lebih terang daripada sekelilingnya.
-        light.setColor(Theme.alpha(0xFF000000,
-                Math.min(190, dark(clear) + (reading ? 18 : 0) + under(r))));
+        // Peredam di atas latar terang dibatasi dan berwarna, bukan hitam: kaca tidak jadi abu keruh.
+        int extra = Theme.scrim == 0xFF000000 ? under(r) : Math.min(under(r), 30);
+        light.setColor(Theme.alpha(Theme.scrim,
+                Math.min(Theme.scrim == 0xFF000000 ? 190 : 140,
+                        dark(clear) + (reading ? 18 : 0) + extra)));
         c.drawRoundRect(r, radius, radius, light);
         light.setColor(Theme.alpha(Theme.glaze, liquid ? 14 : 34));
         c.drawRoundRect(r, radius, radius, light);
         if (Theme.glaze != 0xFFFFFFFF) {
             // Tema bergradasi: kaca terasa berwarna, paling kuat di bagian atas.
             light.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                    Theme.alpha(Theme.glaze, reading ? 50 : 40), Theme.alpha(Theme.glaze, 6),
+                    Theme.alpha(Theme.glaze, reading ? 34 : 26), Theme.alpha(Theme.glaze, 4),
                     Shader.TileMode.CLAMP));
             c.drawRoundRect(r, radius, radius, light);
             light.setShader(null);
