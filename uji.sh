@@ -349,11 +349,11 @@ atur capHigh 0; sleep 3; atas hs_rendah
 atur capHigh 10; atur capWidth 5; sleep 3; atas hs_sempit
 atur capWidth 45; sleep 2
 # Tujuh animasi notifikasi.
-for a in 0 1; do atur noteAnim $a; rekam fa$a 8; kirim --ei notif 7; film fa$a 0.9 5 330 6; sleep 4; done
-for a in 2 3 4 5 6; do atur noteAnim $a; rekam fa$a 6; kirim --ei notif 7; film fa$a 0.9 2.5 330; sleep 4; done
-atur capShape 1; atur noteAnim 0; rekam fk1 8; kirim --ei notif 7; film fk1 0.9 5 330 6; sleep 4
+for a in 0 1; do atur noteAnim2 $a; rekam fa$a 8; kirim --ei notif 7; film fa$a 0.9 5 330 6; sleep 4; done
+for a in 2 3 4 5 6; do atur noteAnim2 $a; rekam fa$a 6; kirim --ei notif 7; film fa$a 0.9 2.5 330; sleep 4; done
+atur capShape 1; atur noteAnim2 0; rekam fk1 8; kirim --ei notif 7; film fk1 0.9 5 330 6; sleep 4
 atur capShape 2; rekam fk2 8; kirim --ei notif 7; film fk2 0.9 5 330 6; sleep 4
-atur capShape 0; atur noteAnim 0
+atur capShape 0; atur noteAnim2 0
 tanda v44-kaca-tema
 for k in 0 9; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 0
