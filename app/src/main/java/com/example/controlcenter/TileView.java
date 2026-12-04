@@ -23,7 +23,8 @@ class TileView extends View {
     private Drawable icon;
     private final int accent, onAccent;
     /** Gradasi tema; null bila warnanya polos. */
-    private final int[] shades;
+    private int[] shades;
+    private boolean ios;
     private android.graphics.Shader shade;
     private float shadeX, shadeY, shadeR;
     private boolean on;
@@ -43,11 +44,13 @@ class TileView extends View {
         // Warna polos pun bergradasi: terang di atas, lebih dalam di bawah.
         shades = themed != null ? themed : new int[]{Theme.mix(accent, 0xFFFFFFFF, 0.22f),
                 Theme.mix(accent, 0xFF000000, 0.2f)};
-        setIcon(item.icon);
+        ios = Prefs.of(context).getInt(Item.STYLE, 0) == 1;
+        if (ios) shades = item.iosShades();
+        setIcon(item.glyph(context));
         setContentDescription(item.label);
         wave1 = () -> setIcon(R.drawable.ic_wifi1);
         wave2 = () -> setIcon(R.drawable.ic_wifi2);
-        wave3 = () -> setIcon(item.icon);
+        wave3 = () -> setIcon(item.glyph(context));
     }
 
     private void setIcon(int res) {
@@ -72,7 +75,7 @@ class TileView extends View {
         animate().scaleX(1).scaleY(1).setDuration(420)
                 .setInterpolator(new OvershootInterpolator(3f)).start();
         // Garis sinyal Wi-Fi menyala satu per satu.
-        if (value && item == Item.WIFI) {
+        if (value && item == Item.WIFI && !ios) {
             wave1.run();
             postDelayed(wave2, 160);
             postDelayed(wave3, 320);
@@ -83,7 +86,7 @@ class TileView extends View {
 
     /** Mengganti gambar ikon, misalnya sesuai mode fokus yang aktif. */
     void face(int res) {
-        int now = face == 0 ? item.icon : face;
+        int now = face == 0 ? item.glyph(getContext()) : face;
         if (res == now) return;
         face = res;
         setIcon(res);
@@ -196,6 +199,16 @@ class TileView extends View {
             paint.setShader(null);
             Glass.shine(c, paint, circle, r, d);
         }
+        if (ios && !wide && !large) {
+            // Kaca tebal iOS 26: lingkar cahaya di tepi dan pantulan lembut di atas.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(d * 1.4f);
+            paint.setShader(new android.graphics.LinearGradient(0, cy - r, 0, cy + r,
+                    0xB0FFFFFF, 0x30FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r - d * 0.7f, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+        }
         Frost.end();
         if (wide) {
             float x = h + 2 * d;
@@ -206,7 +219,8 @@ class TileView extends View {
         int half = Math.round(r * 0.48f);
         icon.setBounds(Math.round(cx) - half, Math.round(cy) - half,
                 Math.round(cx) + half, Math.round(cy) + half);
-        icon.setTint(fill > 0.5f ? onAccent : 0xFFFFFFFF);
+        icon.setTint(ios ? (fill > 0.5f ? (item.iosShades()[0] == 0xFFFFFFFF ? 0xFF2A2A33 : 0xFFFFFFFF) : 0xFFFFFFFF)
+                : fill > 0.5f ? onAccent : 0xFFFFFFFF);
         ripples(c, cx, cy, r, d);
         c.save();
         float alpha = pose(c, cx, cy, r);

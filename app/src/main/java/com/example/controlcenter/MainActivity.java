@@ -1237,6 +1237,12 @@ public class MainActivity extends Activity {
                 "Saat kapsul dibesarkan", Prefs.is(this, CapGlass.BEHIND, false),
                 on -> put(CapGlass.BEHIND, on)), 2);
 
+        head("Gaya Control Center");
+        choose("Gaya Control Center", new String[]{"S Center", "iOS 26"}, null, Item.STYLE,
+                Prefs.of(this).getInt(Item.STYLE, 0), 8);
+        note(root, "iOS 26: ikon dan warna tombol mengikuti iPhone terbaru. S Center tetap "
+                + "tampilan asli aplikasi.", Ui.SOFT, 6);
+
         head("Warna tombol");
         LinearLayout dots = card(8);
         dots.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
