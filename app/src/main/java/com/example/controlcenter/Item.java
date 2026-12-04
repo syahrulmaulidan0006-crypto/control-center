@@ -62,6 +62,36 @@ enum Item {
         this.label = label;
     }
 
+    /** Gambar ikon sesuai gaya Control Center yang dipilih (S Center atau iOS 26). */
+    int glyph(android.content.Context c) {
+        if (Prefs.of(c).getInt(STYLE, 0) != 1) return icon;
+        switch (this) {
+            case WIFI: return R.drawable.ios_wifi;
+            case DATA: return R.drawable.ios_data;
+            case BLUETOOTH: return R.drawable.ios_bluetooth;
+            case AIRPLANE: return R.drawable.ios_airplane;
+            case ROTATION: return R.drawable.ios_rotation;
+            case TORCH: return R.drawable.ios_flashlight;
+            case ALARM: return R.drawable.ios_timer;
+            case CALCULATOR: return R.drawable.ios_calculator;
+            case CAMERA: return R.drawable.ios_camera;
+            case DND: return R.drawable.ios_moon;
+            default: return icon;
+        }
+    }
+
+    /** Warna tombol menyala gaya iOS 26; 0 bila ikut tema. */
+    int[] iosShades() {
+        switch (this) {
+            case WIFI: case DATA: case BLUETOOTH: return new int[]{0xFF3D9BFF, 0xFF0A6CF0};
+            case AIRPLANE: return new int[]{0xFFFFAE33, 0xFFFF8A00};
+            case DND: return new int[]{0xFF7B6CFF, 0xFF4B3FD6};
+            default: return new int[]{0xFFFFFFFF, 0xFFE9E9F1};
+        }
+    }
+
+    static final String STYLE = "ccStyle";
+
     /** Tombol yang berpindah dari panel (membuka aplikasi atau menu). */
     boolean leaves() {
         switch (this) {
