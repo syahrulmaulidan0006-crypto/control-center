@@ -360,6 +360,10 @@ public class OverlayService extends AccessibilityService {
 
     /** Layar berganti: potret di dalam popup sudah usang, jadi popup dibuat tembus. */
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (unlock != null) unlock.sense(event);
+            return;
+        }
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         // Jendela kita sendiri (popup, panel) diabaikan; layar aplikasi kita tetap dihitung.
         if (getPackageName().contentEquals(String.valueOf(event.getPackageName()))

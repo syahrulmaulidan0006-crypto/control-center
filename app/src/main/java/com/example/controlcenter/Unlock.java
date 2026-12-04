@@ -59,6 +59,26 @@ class Unlock {
         handler.postDelayed(giveUp, WAIT);
     }
 
+    private String lastSeen = "";
+
+    /** Ikon kunci sistem berubah: wajah dikenali, centang langsung ditampilkan. */
+    void sense(android.view.accessibility.AccessibilityEvent e) {
+        if (view == null || !view.scanning()) return;
+        if (!"com.android.systemui".contentEquals(String.valueOf(e.getPackageName()))) return;
+        StringBuilder sb = new StringBuilder();
+        CharSequence d = e.getContentDescription();
+        if (d != null) sb.append(d).append(' ');
+        for (CharSequence t : e.getText()) if (t != null) sb.append(t).append(' ');
+        String said = sb.toString().trim().toLowerCase(java.util.Locale.ROOT);
+        if (said.isEmpty() || said.equals(lastSeen)) return;
+        lastSeen = said;
+        Log.i("ControlCenter", "buka kunci: sistem berkata '" + said + "'");
+        boolean open = said.contains("unlocked") || said.contains("terbuka") || said.contains("dibuka")
+                || said.contains("dikenali") || said.contains("recognized") || said.contains("face unlock")
+                && said.contains("success") || said.contains("berhasil");
+        if (open) unlocked();
+    }
+
     /** HP berhasil dibuka. */
     void unlocked() {
         if (view == null || !view.scanning()) return;
