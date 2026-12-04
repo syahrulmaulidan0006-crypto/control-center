@@ -114,6 +114,26 @@ class TileView extends View {
         if (t >= 1) return 1;
         float wave = (float) Math.sin(Math.PI * t), left = 1 - t;
         float ease = 1 - left * left * left;
+        if (ios) {
+            switch (item) {
+                case WIFI: case DATA:
+                    // Garis sinyal tumbuh dari bawah, lalu penuh.
+                    c.scale(1, 0.55f + 0.45f * ease, cx, cy + r * 0.45f);
+                    return 0.45f + 0.55f * ease;
+                case BLUETOOTH: case AIRPLANE:
+                    c.scale(1 + 0.16f * wave, 1 + 0.16f * wave, cx, cy);
+                    if (item == Item.AIRPLANE) c.rotate(-14 * wave, cx, cy);
+                    return 1;
+                case ROTATION:
+                    c.rotate(-20 * wave, cx, cy);
+                    return 1;
+                default: {
+                    float s = 1 + 0.2f * (float) Math.sin(t * Math.PI) * left;
+                    c.scale(s, s, cx, cy);
+                    return 1;
+                }
+            }
+        }
         switch (item) {
             case AIRPLANE: {
                 // Terbang keluar ke kanan atas, lalu masuk lagi dari kiri bawah.
@@ -182,22 +202,26 @@ class TileView extends View {
         }
         RectF circle = new RectF(cx - r, cy - r, cx + r, cy + r);
         if (wide || large) Frost.inner(true);
-        Glass.draw(c, paint, circle, r, d, 0x1FFFFFFF);
+        // iOS 26: tombol koneksi tetap bundar, tombol lain berbentuk persegi membulat.
+        boolean squ = ios && !wide && !large && item != Item.WIFI && item != Item.DATA
+                && item != Item.BLUETOOTH && item != Item.AIRPLANE;
+        float rad = squ ? r * 0.84f : r;
+        Glass.draw(c, paint, circle, rad, d, 0x1FFFFFFF);
         if (fill > 0) {
             paint.setColor(Theme.alpha(accent, 0xE0));
             if (shades != null) paint.setShader(shade(cx, cy, r));
-            c.drawCircle(cx, cy, r * fill, paint);
+            fillShape(c, cx, cy, r * fill, rad * fill);
             // Kilau di separuh atas dan cahaya dalam di bawah: tombol aktif terlihat menyala.
             paint.setShader(new android.graphics.LinearGradient(0, cy - r, 0, cy + r * 0.1f,
                     Theme.alpha(0xFFFFFFFF, Math.round(88 * fill)), 0x00FFFFFF,
                     android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * fill, paint);
+            fillShape(c, cx, cy, r * fill, rad * fill);
             paint.setShader(new android.graphics.RadialGradient(cx, cy + r * 0.95f, r * 1.1f,
                     Theme.alpha(shades[0], Math.round(110 * fill)), 0x00FFFFFF,
                     android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * fill, paint);
+            fillShape(c, cx, cy, r * fill, rad * fill);
             paint.setShader(null);
-            Glass.shine(c, paint, circle, r, d);
+            Glass.shine(c, paint, circle, rad, d);
         }
         if (ios && !wide && !large) {
             // Kaca tebal iOS 26: lingkar cahaya di tepi dan pantulan lembut di atas.
@@ -205,7 +229,7 @@ class TileView extends View {
             paint.setStrokeWidth(d * 1.4f);
             paint.setShader(new android.graphics.LinearGradient(0, cy - r, 0, cy + r,
                     0xB0FFFFFF, 0x30FFFFFF, android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r - d * 0.7f, paint);
+            fillShape(c, cx, cy, r - d * 0.7f, squ ? (r - d * 0.7f) * 0.84f : r - d * 0.7f);
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
         }
@@ -235,6 +259,30 @@ class TileView extends View {
                     y + 13.7f * unit, paint);
         }
         c.restore();
+    }
+
+    private final RectF box = new RectF();
+
+    private void fillShape(Canvas c, float cx, float cy, float r, float rad) {
+        if (rad >= r - 0.01f) {
+            c.drawCircle(cx, cy, r, paint);
+        } else {
+            box.set(cx - r, cy - r, cx + r, cy + r);
+            c.drawRoundRect(box, rad, rad, paint);
+        }
+    }
+
+    @Override public void setPressed(boolean pressed) {
+        boolean was = isPressed();
+        super.setPressed(pressed);
+        if (!ios || was == pressed) return;
+        // Seperti iOS: tombol mengecil saat disentuh lalu melenting kembali.
+        animate().cancel();
+        if (pressed) {
+            animate().scaleX(0.92f).scaleY(0.92f).setDuration(110).setInterpolator(new DecelerateInterpolator()).start();
+        } else {
+            animate().scaleX(1).scaleY(1).setDuration(380).setInterpolator(new OvershootInterpolator(3.2f)).start();
+        }
     }
 
     private android.graphics.Shader shade(float cx, float cy, float r) {
