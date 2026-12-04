@@ -227,6 +227,7 @@ class IconBar {
     /** Latar status bar diperiksa berkala untuk warna otomatis dan mode tutup. */
     private final Runnable watch = new Runnable() {
         @Override public void run() {
+            keyguard();
             // Akses notifikasi baru diberikan atau dicabut: susun ulang.
             if (leftWanted(service) != (left != null)) {
                 sync();
@@ -313,6 +314,23 @@ class IconBar {
         worker.shutdownNow();
     }
 
+    /** Layar kunci sedang tampil: sisi kiri menyingkir agar tidak menumpuk ikon bawaan. */
+    private boolean locked;
+
+    /**
+     * Layar kunci punya baris status sendiri (nama operator dan ikon notifikasi). Ikon sisi
+     * kiri kita disembunyikan selama terkunci dan muncul lagi sesudah dibuka.
+     */
+    void keyguard() {
+        locked = service.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
+        if (left == null) return;
+        int want = locked ? View.INVISIBLE : View.VISIBLE;
+        if (left.getVisibility() == want) return;
+        left.setVisibility(want);
+        Log.i("ControlCenter", "ikon kiri " + (locked ? "disembunyikan di layar kunci" : "tampil"));
+        if (!locked) soon();
+    }
+
     /** Panel atau animasi cas menutupi layar. */
     void covered(boolean value) {
         covered = value;
@@ -367,6 +385,9 @@ class IconBar {
             if (place(other, room, height, density, Gravity.LEFT, inLeft)) {
                 left = other;
                 made.peer = other;
+                locked = service.getSystemService(android.app.KeyguardManager.class)
+                        .isKeyguardLocked();
+                other.setVisibility(locked ? View.INVISIBLE : View.VISIBLE);
                 Log.i("ControlCenter", "sisi kiri dipasang: " + room + "x" + height);
             }
         }
