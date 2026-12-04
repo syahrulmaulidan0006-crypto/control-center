@@ -25,7 +25,7 @@ import android.view.View;
  */
 class IosMusicFace extends Face {
     /** Tinggi isi kartu dalam satuan desain (iOS: 132 pada layar 393). */
-    static final float TALL = 150;
+    static final float TALL = 170;
     private static final float LEFT = 24, RIGHT = 366, ART = 62, TOP = 22;
     private static final float[] KEY_X = {140, 195, 250};
     private static final float KEY_Y = 140;
