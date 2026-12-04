@@ -354,6 +354,14 @@ for a in 2 3 4 5 6; do atur noteAnim2 $a; rekam fa$a 6; kirim --ei notif 7; film
 atur capShape 1; atur noteAnim2 0; rekam fk1 8; kirim --ei notif 7; film fk1 0.9 5 330 6; sleep 4
 atur capShape 2; rekam fk2 8; kirim --ei notif 7; film fk2 0.9 5 330 6; sleep 4
 atur capShape 0; atur noteAnim2 0
+tanda v46-kunci
+adb shell settings put system user_rotation 0; sleep 4
+saklar hideFullscreen false; saklar barOn true; saklar barLeft true; sleep 5
+besar kunci_sebelum
+adb shell input keyevent 223; sleep 3
+rekam fl 8; adb shell input keyevent 224; sleep 1.4; adb shell wm dismiss-keyguard; film fl 0.2 3.6 260 8; sleep 2
+besar kunci_sesudah
+cek log-kunci "logcat -d | grep -E 'ikon kiri|animasi buka kunci' | head"
 tanda v44-kaca-tema
 for k in 9 27 28 29 30 31 32; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 27; kirim --ei notif 7; sleep 2.5; besar kn27; sleep 6
