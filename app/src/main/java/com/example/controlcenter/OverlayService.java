@@ -76,6 +76,13 @@ public class OverlayService extends AccessibilityService {
         @Override public void onReceive(Context c, Intent i) {
             Focus.check(OverlayService.this, controls);
             islandRefresh();
+            if (icons != null) icons.keyguard();
+            if (unlock != null) {
+                String action = i.getAction();
+                if (Intent.ACTION_SCREEN_ON.equals(action)) unlock.wake();
+                else if (Intent.ACTION_USER_PRESENT.equals(action)) unlock.unlocked();
+                else if (Intent.ACTION_SCREEN_OFF.equals(action)) unlock.stop();
+            }
             // Dicolok saat layar mati: tampilkan begitu layarnya menyala.
             if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && waiting != 0) {
                 boolean recent = SystemClock.elapsedRealtime() - waiting < 8000;
@@ -87,6 +94,7 @@ public class OverlayService extends AccessibilityService {
 
     private Island island;
     private IconBar icons;
+    private Unlock unlock;
 
     private void iconsCovered() {
         // Ikon kita bertahan sampai panel cukup pekat, dan kembali selagi panel menutup.
@@ -429,6 +437,7 @@ public class OverlayService extends AccessibilityService {
         IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
         time.addAction(Intent.ACTION_SCREEN_ON);
         time.addAction(Intent.ACTION_SCREEN_OFF);
+        time.addAction(Intent.ACTION_USER_PRESENT);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(ticker, time, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -443,6 +452,7 @@ public class OverlayService extends AccessibilityService {
             registerReceiver(power, plugged);
         }
         icons = new IconBar(this);
+        unlock = new Unlock(this);
         icons.sync();
         island = new Island(this);
         island.start();
@@ -484,6 +494,7 @@ public class OverlayService extends AccessibilityService {
         instance = null;
         // Layanan dimatikan: ikon bawaan harus kembali.
         if (icons != null) icons.stop();
+        if (unlock != null) unlock.stop();
         icons = null;
         if (island != null) island.stop();
         island = null;

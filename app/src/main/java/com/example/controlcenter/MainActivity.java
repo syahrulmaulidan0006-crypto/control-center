@@ -1382,6 +1382,10 @@ public class MainActivity extends Activity {
                 v -> Math.max(30, v) + " dp");
         slider(fit, R.drawable.ui_height, "Tinggi kapsul mendatar", Island.SIDE_HIGH, 60, 32,
                 v -> Math.max(10, v) + " dp");
+        toggle(fit, R.drawable.ui_lock, "Animasi buka kunci",
+                "Kapsul memindai di layar kunci, lalu centang hijau saat HP terbuka. "
+                        + "Pemindaian wajahnya tetap oleh sistem HP", Unlock.ON, true);
+        toggle(fit, R.drawable.ui_bolt, "Getar saat buka kunci", null, Unlock.HAPTIC, true);
         ui.add(root, ui.button("Coba kapsul", true, 50, () -> run("kapsul")), 14);
     }
 
