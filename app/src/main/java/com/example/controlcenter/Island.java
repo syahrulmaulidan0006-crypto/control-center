@@ -435,6 +435,12 @@ class Island {
         if (view != null) view.kick();
     }
 
+    /** Kartu musik: gaya iOS 26 bila dipilih di Tema, selain itu kartu S Center. */
+    private Face music(float unit) {
+        return Prefs.of(service).getInt(Item.STYLE, 0) == 1 ? new IosMusicFace(service, unit, this)
+                : new MusicFace(service, unit, this);
+    }
+
     boolean liquid() { return view == null || view.skin() == null || view.skin().liquid; }
 
     /** Sisa waktu hitung mundur. */
@@ -537,7 +543,7 @@ class Island {
                 Log.i("ControlCenter", "kaca kapsul tidak sempat");
                 target.skin(new CapGlass(service), null);
             }
-            Face face = kind == MUSIC ? new MusicFace(service, target.u, this)
+            Face face = kind == MUSIC ? music(target.u)
                     : kind == CHARGE ? new ChargeFace(service, target.u, this)
                     : kind == NOTICE ? new NoticeFace(service, target.u, this, note)
                     : new ActionFace(service, target.u, this, kind == RECORD);
@@ -890,7 +896,7 @@ class Island {
         releaseKeyboard();
         SideCapsule target = side;
         float unit = target.u();
-        Face face = kind == MUSIC ? new MusicFace(service, unit, this)
+        Face face = kind == MUSIC ? music(unit)
                 : kind == CHARGE ? new ChargeFace(service, unit, this)
                 : kind == NOTICE ? new NoticeFace(service, unit, this, note)
                 : new ActionFace(service, unit, this, kind == RECORD);

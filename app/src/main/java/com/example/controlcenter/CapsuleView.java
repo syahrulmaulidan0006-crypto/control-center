@@ -189,7 +189,8 @@ class CapsuleView extends FrameLayout {
     /** Ukuran kartu: letak atas dan tingginya. */
     private void measureCard(int kind) {
         top = Math.max(44, camera.bottom + 8);
-        tall = kind == Island.MUSIC ? 196 : kind == Island.CHARGE ? 112 : 128;
+        tall = kind == Island.MUSIC ? (Prefs.of(getContext()).getInt(Item.STYLE, 0) == 1
+                ? IosMusicFace.TALL : 196) : kind == Island.CHARGE ? 112 : 128;
     }
 
     /** Tinggi jendela yang diperlukan kartu, dalam piksel. */
