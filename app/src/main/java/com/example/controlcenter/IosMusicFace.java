@@ -27,8 +27,8 @@ class IosMusicFace extends Face {
     /** Tinggi isi kartu dalam satuan desain (iOS: 132 pada layar 393). */
     static final float TALL = 150;
     private static final float LEFT = 24, RIGHT = 366, ART = 62, TOP = 22;
-    private static final float[] KEY_X = {146, 195, 244};
-    private static final float KEY_Y = 134;
+    private static final float[] KEY_X = {140, 195, 250};
+    private static final float KEY_Y = 140;
 
     private final Island island;
     private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -37,7 +37,7 @@ class IosMusicFace extends Face {
     private final View[] keys = new View[3];
     private float bars = 0;
     private long ticked;
-    private final float[] level = {0.3f, 0.6f, 0.45f, 0.8f};
+    private final float[] level = {0.3f, 0.6f, 0.45f, 0.8f, 0.5f, 0.7f, 0.35f};
 
     IosMusicFace(Context context, float unit, Island island) {
         super(context, unit);
@@ -70,7 +70,7 @@ class IosMusicFace extends Face {
             }
             return true;
         });
-        place(seek, LEFT, 86, RIGHT - LEFT, 22);
+        place(seek, LEFT + 40, 88, RIGHT - LEFT - 84, 24);
     }
 
     private void press(int which) {
@@ -108,9 +108,9 @@ class IosMusicFace extends Face {
 
         saved = layer(c, 0.28f);
         text(c, island.title().isEmpty() ? "Sedang diputar" : island.title(), LEFT + ART + 14, 47,
-                17f, 0xFFFFFFFF, true, RIGHT - 44 - (LEFT + ART + 14));
+                17f, 0xFFFFFFFF, true, RIGHT - 52 - (LEFT + ART + 14));
         text(c, island.artist(), LEFT + ART + 14, 68, 15f, 0x99FFFFFF, false,
-                RIGHT - 44 - (LEFT + ART + 14));
+                RIGHT - 52 - (LEFT + ART + 14));
         equalizer(c, playing);
         c.restoreToCount(saved);
 
@@ -165,44 +165,65 @@ class IosMusicFace extends Face {
         c.drawText(shown, x, y, paint);
     }
 
-    /** Empat batang naik turun di kanan, diam rendah saat lagu dijeda. */
+    /** Ikon gelombang suara di pojok kanan atas; bergerak saat lagu diputar, diam saat dijeda. */
     private void equalizer(Canvas c, boolean playing) {
         long now = SystemClock.uptimeMillis();
-        if (now - ticked > 130) {
+        if (now - ticked > 110) {
             ticked = now;
-            for (int i = 0; i < 4; i++) {
-                float target = playing ? 0.25f + 0.75f * (float) Math.random() : 0.12f;
-                level[i] += (target - level[i]) * 0.65f;
+            for (int i = 0; i < level.length; i++) {
+                float target = playing ? 0.2f + 0.8f * (float) Math.random() : 0.18f;
+                level[i] += (target - level[i]) * 0.6f;
             }
         }
-        float x = RIGHT - 30, base = 58;
-        paint.setColor(0xFFFF5A7A);
-        for (int i = 0; i < 4; i++) {
-            float h = 4 + 20 * level[i];
-            box.set(x + i * 7.5f, base - h, x + i * 7.5f + 4.2f, base);
-            c.drawRoundRect(box, 2.1f, 2.1f, paint);
+        float x = RIGHT - 34, mid = 44;
+        for (int i = 0; i < level.length; i++) {
+            float h = 5 + 22 * level[i];
+            paint.setColor(i % 2 == 0 ? 0xFFB77AD0 : 0xFFD08CE0);
+            paint.setAlpha(190);
+            box.set(x + i * 5f, mid - h / 2, x + i * 5f + 2.6f, mid + h / 2);
+            c.drawRoundRect(box, 1.3f, 1.3f, paint);
         }
     }
 
     private void progress(Canvas c, long now, long total) {
-        float y = 96, w = RIGHT - LEFT;
+        float y = 100, from = LEFT + 40, to = RIGHT - 44;
+        paint.setTypeface(Typeface.DEFAULT);
+        paint.setTextSize(12.5f);
+        paint.setColor(0x99FFFFFF);
+        c.drawText(clock(now), LEFT, y + 4.5f, paint);
+        String end = total > 0 ? "-" + clock(Math.max(0, total - now)) : "--:--";
+        c.drawText(end, RIGHT - paint.measureText(end), y + 4.5f, paint);
         paint.setColor(0x4DFFFFFF);
-        box.set(LEFT, y - 2, RIGHT, y + 2);
-        c.drawRoundRect(box, 2, 2, paint);
+        box.set(from, y - 3, to, y + 3);
+        c.drawRoundRect(box, 3, 3, paint);
         float f = total > 0 ? Water.clamp(now / (float) total) : 0;
         paint.setColor(0xFFFFFFFF);
-        box.set(LEFT, y - 2, LEFT + w * f, y + 2);
-        c.drawRoundRect(box, 2, 2, paint);
-        paint.setTypeface(Typeface.DEFAULT);
-        paint.setTextSize(11);
-        paint.setColor(0x99FFFFFF);
-        c.drawText(clock(now), LEFT, y + 16, paint);
-        String end = total > 0 ? "-" + clock(Math.max(0, total - now)) : "--:--";
-        c.drawText(end, RIGHT - paint.measureText(end), y + 16, paint);
+        box.set(from, y - 3, from + (to - from) * f, y + 3);
+        c.drawRoundRect(box, 3, 3, paint);
+    }
+
+    private void airplay(Canvas c, float x, float y) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.1f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(0xFFFFFFFF);
+        box.set(x - 11, y - 11, x + 11, y + 11);
+        c.drawArc(box, 140, 260, false, paint);
+        box.set(x - 6, y - 6, x + 6, y + 6);
+        c.drawArc(box, 140, 260, false, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        path.reset();
+        path.moveTo(x - 6.5f, y + 11);
+        path.lineTo(x + 6.5f, y + 11);
+        path.lineTo(x, y + 3.5f);
+        path.close();
+        c.drawPath(path, paint);
     }
 
     private void keys(Canvas c, boolean playing) {
         paint.setColor(0xFFFFFFFF);
+        airplay(c, RIGHT - 12, KEY_Y - 2);
         for (int i = 0; i < 3; i++) {
             float x = KEY_X[i], y = KEY_Y - 2;
             c.save();

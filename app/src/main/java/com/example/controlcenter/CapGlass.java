@@ -32,7 +32,7 @@ final class CapGlass {
     }
     static final int CLEAR = 0, BLURRED = 1;
 
-    final boolean liquid, blurred, behind;
+    final boolean liquid, blurred, behind, ios;
     private final int strength;
     /** Potret layar untuk isi kartu, dan untuk latar seluruh layar. */
     Bitmap card, wall;
@@ -43,6 +43,7 @@ final class CapGlass {
                 : Prefs.of(c).getInt(STYLE, LIQUID) == LIQUID;
         blurred = Prefs.of(c).getInt(BACK, CLEAR) == BLURRED;
         behind = Prefs.is(c, BEHIND, false);
+        ios = Prefs.of(c).getInt(Item.STYLE, 0) == 1;
         strength = Prefs.of(c).getInt(STRENGTH, 60);
     }
 
@@ -61,7 +62,7 @@ final class CapGlass {
         return Frost.soften(source, shrink, radius, saturation);
     }
 
-    float radius(float liquidRadius) { return liquid ? liquidRadius : 24; }
+    float radius(float liquidRadius) { return ios ? Math.max(liquidRadius, 44) : liquid ? liquidRadius : 24; }
 
     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -72,6 +73,17 @@ final class CapGlass {
     void draw(Canvas c, RectF r, float radius, float u, Matrix place, boolean live, float t) {
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(null);
+        if (ios) {
+            // Dynamic Island iOS: hitam pekat dengan tepi tipis agar menyatu dengan kamera.
+            fill(c, r, radius, 0xFF000000);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(u);
+            paint.setColor(0x24FFFFFF);
+            c.drawRoundRect(r.left + u / 2, r.top + u / 2, r.right - u / 2, r.bottom - u / 2,
+                    radius, radius, paint);
+            paint.setStyle(Paint.Style.FILL);
+            return;
+        }
         if (live && card != null) {
             BitmapShader shader = new BitmapShader(card, Shader.TileMode.CLAMP,
                     Shader.TileMode.CLAMP);
