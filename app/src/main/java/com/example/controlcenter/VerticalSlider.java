@@ -63,6 +63,10 @@ class VerticalSlider extends View {
         boolean volume = iconRes == R.drawable.ic_volume;
         Liquid themed = Theme.liquid(context, volume);
         int own = volume || iconRes == R.drawable.ic_sun ? Theme.sliderColor(context, volume) : 0;
+        if (Prefs.of(context).getInt(Item.STYLE, 0) == 1 && (volume || iconRes == R.drawable.ic_sun)) {
+            // iOS 26: isi penggeser selalu putih polos, tanpa warna tema.
+            own = 0xFFF4F4F8;
+        }
         this.flat = own;
         if (own != 0) {
             // Warna pilihan sendiri menang atas tema, baik berisian cairan maupun polos.

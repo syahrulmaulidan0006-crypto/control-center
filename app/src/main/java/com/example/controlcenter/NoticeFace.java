@@ -24,11 +24,13 @@ class NoticeFace extends Face {
     private final StatusBarNotification note;
     private final LinearLayout head, actions;
     private boolean sent;
+    private final boolean ios;
 
     NoticeFace(Context context, float unit, Island island, StatusBarNotification note) {
         super(context, unit);
         this.island = island;
         this.note = note;
+        ios = Prefs.of(context).getInt(Item.STYLE, 0) == 1;
         setContentDescription("Notifikasi dari " + Notes.app(context, note.getPackageName()));
 
         head = new LinearLayout(context);
@@ -41,7 +43,8 @@ class NoticeFace extends Face {
         face.setImageDrawable(photo != null ? photo : Notes.icon(context, note));
         face.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) {
-                o.setOval(0, 0, v.getWidth(), v.getHeight());
+                if (ios) o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.23f);
+                else o.setOval(0, 0, v.getWidth(), v.getHeight());
             }
         });
         face.setClipToOutline(true);
@@ -63,7 +66,7 @@ class NoticeFace extends Face {
         String name = Notes.title(note);
         first.addView(text(name.isEmpty() ? Notes.app(context, note.getPackageName()) : name, 18,
                 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView age = text(Notes.age(note.getPostTime()), 12, 0xE6FFFFFF, false);
+        TextView age = text(Notes.age(note.getPostTime()), 12, ios ? 0x99FFFFFF : 0xE6FFFFFF, false);
         age.setPadding(px(8), 0, 0, 0);
         first.addView(age);
         words.addView(first);
@@ -76,7 +79,7 @@ class NoticeFace extends Face {
         actions = new LinearLayout(context);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         ImageView read = button(R.drawable.ic_check, "Tandai dibaca", 12);
-        read.setBackground(CapGlass.bubble(u, island.liquid()));
+        read.setBackground(chip());
         read.setOnClickListener(v -> {
             Haptic.click(getContext());
             if (!Notes.send(getContext(), Notes.readAction(note) == null ? null
@@ -95,6 +98,15 @@ class NoticeFace extends Face {
         time(0, -1);
     }
 
+    /** Latar tombol dan kolom balas: abu-abu gelap ala iOS, atau kaca S Center. */
+    private Drawable chip() {
+        if (!ios) return CapGlass.bubble(u, island.liquid());
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(0xFF2C2C2E);
+        d.setCornerRadius(px(22));
+        return d;
+    }
+
     private ImageView button(int icon, String label, float inset) {
         ImageView b = new ImageView(getContext());
         b.setImageResource(icon);
@@ -110,7 +122,7 @@ class NoticeFace extends Face {
                 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(px(16), 0, px(16), 0);
-        t.setBackground(CapGlass.bubble(u, island.liquid()));
+        t.setBackground(chip());
         t.setOnClickListener(v -> tapped());
         Motion.press(t);
         return t;
@@ -120,7 +132,7 @@ class NoticeFace extends Face {
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(px(18), 0, px(3), 0);
-        row.setBackground(CapGlass.bubble(u, island.liquid()));
+        row.setBackground(chip());
         EditText field = new EditText(getContext());
         field.setHint("Balas pesan...");
         field.setHintTextColor(0xC0FFFFFF);

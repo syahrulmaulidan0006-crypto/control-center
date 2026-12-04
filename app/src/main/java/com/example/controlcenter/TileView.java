@@ -45,7 +45,7 @@ class TileView extends View {
         shades = themed != null ? themed : new int[]{Theme.mix(accent, 0xFFFFFFFF, 0.22f),
                 Theme.mix(accent, 0xFF000000, 0.2f)};
         ios = Prefs.of(context).getInt(Item.STYLE, 0) == 1;
-        if (ios) shades = item.iosShades();
+        shades = item.iosShades();
         setIcon(item.glyph(context));
         setContentDescription(item.label);
         wave1 = () -> setIcon(R.drawable.ic_wifi1);
@@ -203,8 +203,7 @@ class TileView extends View {
         RectF circle = new RectF(cx - r, cy - r, cx + r, cy + r);
         if (wide || large) Frost.inner(true);
         // iOS 26: tombol koneksi tetap bundar, tombol lain berbentuk persegi membulat.
-        boolean squ = ios && !wide && !large && item != Item.WIFI && item != Item.DATA
-                && item != Item.BLUETOOTH && item != Item.AIRPLANE;
+        boolean squ = false; // referensi iOS 26: semua tombol kecil bundar
         float rad = squ ? r * 0.84f : r;
         Glass.draw(c, paint, circle, rad, d, 0x1FFFFFFF);
         if (fill > 0) {
@@ -243,7 +242,7 @@ class TileView extends View {
         int half = Math.round(r * 0.48f);
         icon.setBounds(Math.round(cx) - half, Math.round(cy) - half,
                 Math.round(cx) + half, Math.round(cy) + half);
-        icon.setTint(ios ? (fill > 0.5f ? (item.iosShades()[0] == 0xFFFFFFFF ? 0xFF2A2A33 : 0xFFFFFFFF) : 0xFFFFFFFF)
+        icon.setTint(true ? (fill > 0.5f ? (item.iosShades()[0] == 0xFFFFFFFF ? 0xFF2A2A33 : 0xFFFFFFFF) : 0xFFFFFFFF)
                 : fill > 0.5f ? onAccent : 0xFFFFFFFF);
         ripples(c, cx, cy, r, d);
         c.save();

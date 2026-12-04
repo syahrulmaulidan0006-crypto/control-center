@@ -793,6 +793,11 @@ public class MainActivity extends Activity {
             List<Object[]> rest = waiting();
             if (!rest.isEmpty()) waitingCard(rest);
         }
+        head("Tema");
+        choose("Tema", new String[]{"S Center", "iOS 26"}, null, Item.STYLE,
+                Prefs.of(this).getInt(Item.STYLE, 0), 6);
+        note(root, "iOS 26 mengubah tombol, ikon, dan kapsul musik mengikuti iPhone. Ukurannya "
+                + "menyesuaikan lebar layar HP kamu.", Ui.SOFT, 6);
         head("Fitur");
         LinearLayout list = card(8);
         boolean bar = IconBar.on(this);
