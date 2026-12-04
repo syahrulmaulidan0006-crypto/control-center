@@ -369,7 +369,9 @@ adb shell locksettings set-disabled true
 cek log-kunci "logcat -d | grep -E 'ikon kiri|animasi buka kunci|buka kunci:' | head"
 tanda v48-musik-ios
 atur ccStyle 1; kirim; sleep 4; besar ios_ringkas; adb shell input tap 360 30; sleep 2.2; besar ios_musik; sleep 5; besar ios_musik2
-kirim --ei henti 1; sleep 3; atur ccStyle 0
+kirim --ei henti 1; sleep 3
+kirim --ei notif 7; sleep 3; besar ios_notif; sleep 4
+atur ccStyle 0
 tanda v47-ios
 atur ccStyle 1; dinding; sleep 3; buka 85 250; sleep 2; besar ios_panel; tutup
 atur ccStyle 0; dinding; sleep 3; buka 85 250; sleep 2; besar ios_semula; tutup
