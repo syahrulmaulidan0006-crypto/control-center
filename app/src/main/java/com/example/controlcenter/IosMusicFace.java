@@ -25,10 +25,10 @@ import android.view.View;
  */
 class IosMusicFace extends Face {
     /** Tinggi isi kartu dalam satuan desain (iOS: 132 pada layar 393). */
-    static final float TALL = 114;
-    private static final float LEFT = 22, RIGHT = 368, ART = 58;
+    static final float TALL = 150;
+    private static final float LEFT = 24, RIGHT = 366, ART = 62, TOP = 22;
     private static final float[] KEY_X = {146, 195, 244};
-    private static final float KEY_Y = 100;
+    private static final float KEY_Y = 134;
 
     private final Island island;
     private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -56,7 +56,7 @@ class IosMusicFace extends Face {
         View art = new View(context);
         art.setContentDescription("Buka aplikasi musik");
         art.setOnClickListener(v -> island.openPlayer());
-        place(art, LEFT - 4, 16, ART + 8, ART + 8);
+        place(art, LEFT - 4, TOP - 4, ART + 8, ART + 8);
         View seek = new View(context);
         seek.setContentDescription("Posisi lagu");
         seek.setOnTouchListener((v, e) -> {
@@ -70,7 +70,7 @@ class IosMusicFace extends Face {
             }
             return true;
         });
-        place(seek, LEFT, 76, RIGHT - LEFT, 18);
+        place(seek, LEFT, 86, RIGHT - LEFT, 22);
     }
 
     private void press(int which) {
@@ -107,9 +107,9 @@ class IosMusicFace extends Face {
         c.restoreToCount(saved);
 
         saved = layer(c, 0.28f);
-        text(c, island.title().isEmpty() ? "Sedang diputar" : island.title(), LEFT + ART + 14, 40,
-                16.5f, 0xFFFFFFFF, true, RIGHT - 44 - (LEFT + ART + 14));
-        text(c, island.artist(), LEFT + ART + 14, 60, 14.5f, 0x99FFFFFF, false,
+        text(c, island.title().isEmpty() ? "Sedang diputar" : island.title(), LEFT + ART + 14, 47,
+                17f, 0xFFFFFFFF, true, RIGHT - 44 - (LEFT + ART + 14));
+        text(c, island.artist(), LEFT + ART + 14, 68, 15f, 0x99FFFFFF, false,
                 RIGHT - 44 - (LEFT + ART + 14));
         equalizer(c, playing);
         c.restoreToCount(saved);
@@ -126,7 +126,7 @@ class IosMusicFace extends Face {
     }
 
     private void cover(Canvas c) {
-        box.set(LEFT, 16, LEFT + ART, 16 + ART);
+        box.set(LEFT, TOP, LEFT + ART, TOP + ART);
         paint.setColor(0xFF2A2A30);
         paint.setShadowLayer(10, 0, 4, 0x55000000);
         c.drawRoundRect(box, 13, 13, paint);
@@ -175,7 +175,7 @@ class IosMusicFace extends Face {
                 level[i] += (target - level[i]) * 0.65f;
             }
         }
-        float x = RIGHT - 30, base = 54;
+        float x = RIGHT - 30, base = 58;
         paint.setColor(0xFFFF5A7A);
         for (int i = 0; i < 4; i++) {
             float h = 4 + 20 * level[i];
@@ -185,7 +185,7 @@ class IosMusicFace extends Face {
     }
 
     private void progress(Canvas c, long now, long total) {
-        float y = 86, w = RIGHT - LEFT;
+        float y = 96, w = RIGHT - LEFT;
         paint.setColor(0x4DFFFFFF);
         box.set(LEFT, y - 2, RIGHT, y + 2);
         c.drawRoundRect(box, 2, 2, paint);
@@ -196,9 +196,9 @@ class IosMusicFace extends Face {
         paint.setTypeface(Typeface.DEFAULT);
         paint.setTextSize(11);
         paint.setColor(0x99FFFFFF);
-        c.drawText(clock(now), LEFT, y + 15, paint);
+        c.drawText(clock(now), LEFT, y + 16, paint);
         String end = total > 0 ? "-" + clock(Math.max(0, total - now)) : "--:--";
-        c.drawText(end, RIGHT - paint.measureText(end), y + 15, paint);
+        c.drawText(end, RIGHT - paint.measureText(end), y + 16, paint);
     }
 
     private void keys(Canvas c, boolean playing) {
