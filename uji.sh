@@ -367,6 +367,10 @@ adb shell input keyevent 223; sleep 3; adb shell input keyevent 224; sleep 6; be
 adb shell wm dismiss-keyguard; sleep 2
 adb shell locksettings set-disabled true
 cek log-kunci "logcat -d | grep -E 'ikon kiri|animasi buka kunci|buka kunci:' | head"
+tanda v47-ios
+atur ccStyle 1; dinding; sleep 3; buka 85 250; sleep 2; besar ios_panel; tutup
+atur ccStyle 0; dinding; sleep 3; buka 85 250; sleep 2; besar ios_semula; tutup
+cek log-ios "logcat -d | grep -E 'FATAL|AndroidRuntime' | head -5"
 tanda v44-kaca-tema
 for k in 9 27 28 29 30 31 32; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 27; kirim --ei notif 7; sleep 2.5; besar kn27; sleep 6
