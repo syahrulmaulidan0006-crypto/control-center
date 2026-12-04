@@ -357,11 +357,16 @@ atur capShape 0; atur noteAnim2 0
 tanda v46-kunci
 adb shell settings put system user_rotation 0; sleep 4
 saklar hideFullscreen false; saklar barOn true; saklar barLeft true; sleep 5
+adb shell locksettings set-disabled false
 besar kunci_sebelum
 adb shell input keyevent 223; sleep 3
-rekam fl 8; adb shell input keyevent 224; sleep 1.4; adb shell wm dismiss-keyguard; film fl 0.2 3.6 260 8; sleep 2
+adb shell input keyevent 224; rekam fl 6; sleep 1.5; besar kunci_pindai; sleep 0.4
+adb shell wm dismiss-keyguard; film fl 0.0 3.2 260 8; sleep 1.5
 besar kunci_sesudah
-cek log-kunci "logcat -d | grep -E 'ikon kiri|animasi buka kunci' | head"
+adb shell input keyevent 223; sleep 3; adb shell input keyevent 224; sleep 6; besar kunci_diam
+adb shell wm dismiss-keyguard; sleep 2
+adb shell locksettings set-disabled true
+cek log-kunci "logcat -d | grep -E 'ikon kiri|animasi buka kunci|buka kunci:' | head"
 tanda v44-kaca-tema
 for k in 9 27 28 29 30 31 32; do atur color $k; atur liquidBlur 0; dinding; buka 85 250; besar kt$k; tutup; done
 atur color 27; kirim --ei notif 7; sleep 2.5; besar kn27; sleep 6

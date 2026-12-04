@@ -50,6 +50,7 @@ class Unlock {
     void wake() {
         if (!on(service)) return;
         boolean locked = service.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        Log.i("ControlCenter", "buka kunci: layar menyala, terkunci=" + locked);
         if (!locked) return;
         stop();
         if (!add()) return;
