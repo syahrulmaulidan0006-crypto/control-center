@@ -57,6 +57,94 @@ class Unlock {
         view.scan();
         buzz(false);
         handler.postDelayed(giveUp, WAIT);
+        startWatching();
+    }
+
+    // ---- Membaca ikon kunci sistem dari gambar layar (tanpa bergantung pada teks Xiaomi) ----
+    private final android.os.HandlerThread thread = startThread();
+    private int[] base;
+    private int strikes;
+    private long watchId;
+
+    private static android.os.HandlerThread startThread() {
+        android.os.HandlerThread t = new android.os.HandlerThread("unlock-watch");
+        t.start();
+        return t;
+    }
+
+    private void startWatching() {
+        base = null;
+        strikes = 0;
+        final long id = ++watchId;
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (id != watchId || view == null || !view.scanning()) return;
+                sample(id);
+                handler.postDelayed(this, 230);
+            }
+        }, 450);
+    }
+
+    /** Membandingkan gambar tempat ikon kunci sistem berada (di bawah kapsul kamera). */
+    private void sample(final long id) {
+        final DisplayMetrics screen = new DisplayMetrics();
+        service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)
+                .getRealMetrics(screen);
+        final float dp = service.getResources().getDisplayMetrics().density;
+        final int left = Math.round(screen.widthPixels / 2f - 30 * dp);
+        final int top = Math.round(centerY + 36 * dp);
+        final int width = Math.round(60 * dp), height = Math.round(30 * dp);
+        try {
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, new android.os.Handler(thread.getLooper())::post,
+                    new android.accessibilityservice.AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(
+                        android.accessibilityservice.AccessibilityService.ScreenshotResult r) {
+                    int[] grid = null;
+                    try (android.hardware.HardwareBuffer b = r.getHardwareBuffer()) {
+                        android.graphics.Bitmap hard = android.graphics.Bitmap
+                                .wrapHardwareBuffer(b, r.getColorSpace());
+                        android.graphics.Bitmap full = hard.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        hard.recycle();
+                        int x = Math.max(0, Math.min(left, full.getWidth() - 2));
+                        int y = Math.max(0, Math.min(top, full.getHeight() - 2));
+                        int w = Math.min(width, full.getWidth() - x), h = Math.min(height, full.getHeight() - y);
+                        android.graphics.Bitmap crop = android.graphics.Bitmap.createBitmap(full, x, y, w, h);
+                        android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(crop, 12, 6, true);
+                        grid = new int[72];
+                        for (int i = 0; i < 72; i++) {
+                            int p = small.getPixel(i % 12, i / 12);
+                            grid[i] = (android.graphics.Color.red(p) * 3 + android.graphics.Color.green(p) * 6
+                                    + android.graphics.Color.blue(p)) / 10;
+                        }
+                        full.recycle();
+                    } catch (RuntimeException | OutOfMemoryError e) {
+                        Log.w("ControlCenter", "buka kunci: potret gagal " + e);
+                    }
+                    final int[] got = grid;
+                    handler.post(() -> compare(id, got));
+                }
+
+                @Override public void onFailure(int code) { }
+            });
+        } catch (RuntimeException e) {
+            Log.w("ControlCenter", "buka kunci: tidak bisa memotret " + e);
+        }
+    }
+
+    private void compare(long id, int[] grid) {
+        if (id != watchId || grid == null || view == null || !view.scanning()) return;
+        if (base == null) { base = grid; return; }
+        long sum = 0;
+        for (int i = 0; i < 72; i++) sum += Math.abs(grid[i] - base[i]);
+        float diff = sum / 72f;
+        Log.i("ControlCenter", "buka kunci: beda ikon kunci=" + Math.round(diff));
+        if (diff > 14) {
+            if (++strikes >= 2) unlocked();
+        } else {
+            strikes = 0;
+            // Pelan-pelan mengikuti perubahan kecil (cahaya wallpaper).
+            for (int i = 0; i < 72; i++) base[i] = (base[i] * 3 + grid[i]) / 4;
+        }
     }
 
     private String lastSeen = "";
@@ -89,6 +177,7 @@ class Unlock {
 
     /** Layar mati atau animasi tidak lagi dibutuhkan. */
     void stop() {
+        watchId++;
         handler.removeCallbacks(giveUp);
         UnlockView old = view;
         view = null;
@@ -109,6 +198,8 @@ class Unlock {
         if (done) Haptic.click(service); else Haptic.tick(service);
     }
 
+    private float centerY = 40;
+
     private boolean add() {
         DisplayMetrics screen = new DisplayMetrics();
         Display display = service.getSystemService(DisplayManager.class)
@@ -124,6 +215,7 @@ class Unlock {
             cy = hole.exactCenterY();
             d = Math.max(hole.width(), hole.height());
         }
+        centerY = cy;
         int w = Math.round(190 * dp), h = Math.round(80 * dp);
         UnlockView made = new UnlockView(service, d, dp);
         WindowManager.LayoutParams p = service.params(w, h,
